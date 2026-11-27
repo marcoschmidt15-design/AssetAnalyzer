@@ -1,8 +1,7 @@
-
 // Vercel Serverless Function (ES Module)
 // Hinweis: Lege im Projekt-Root eine package.json mit { "type": "module" } an.
 
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-3.8-flash';
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 const ALLOWED_MIME = ['application/pdf', 'image/png', 'image/jpeg'];
 // Vercel erlaubt ca. 4,5 MB Request-Body; Base64 ist ~33 % größer als die Originaldatei.
