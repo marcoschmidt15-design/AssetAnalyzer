@@ -63,7 +63,10 @@ export default async function handler(req, res) {
         ],
       },
     ],
-    generationConfig: { temperature: 0.4 },
+    generationConfig: {
+      temperature: 0.4,
+      thinkingConfig: { thinkingLevel: 'low' },
+    },
   };
 
   try {
