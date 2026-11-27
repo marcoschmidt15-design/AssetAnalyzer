@@ -1,475 +1,583 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portfolio Analyzer</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
-<style>
-:root {
-  --bg: #F8FAFC; --card: #FFFFFF; --border: #E2E8F0; --text: #0F172A;
-  --muted: #64748B; --accent: #2563EB; --accent-dark: #1D4ED8; --accent-soft: #EFF6FF;
-  --danger: #DC2626; --zebra: #F8FAFC;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; }
-body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
-button { font-family: inherit; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Portfolio Analyzer</title>
+  <meta name="description" content="KI-gestützte Analyse deines Trade-Republic-Depots.">
+  <meta name="theme-color" content="#2563EB">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Portfolio">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icon32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="/icon192.png">
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --accent-soft: #EFF6FF;
+      --danger: #B91C1C;
+      --radius: 12px;
+      --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    header.app-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    header.app-header img { width: 24px; height: 24px; }
+    header.app-header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
 
-/* Navigation */
-.nav { height: 60px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; position: sticky; top: 0; z-index: 10; }
-.nav h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
-.btn-secondary { display: inline-flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; transition: background .15s, border-color .15s; }
-.btn-secondary:hover { background: var(--bg); border-color: #CBD5E1; }
-.badge-count { background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+    .layout {
+      display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px;
+      max-width: 1280px; margin: 0 auto; padding: 24px;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; padding: 16px; } }
 
-/* Layout */
-.layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; max-width: 1480px; margin: 0 auto; padding: 24px 32px 48px; align-items: start; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
-.sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 84px; }
-.card-pad { padding: 20px; }
-.card-title { font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; margin-bottom: 16px;
+    }
+    .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
 
-/* Upload */
-.dropzone { border: 1.5px dashed #CBD5E1; border-radius: 10px; padding: 28px 16px; text-align: center; color: var(--muted); transition: border-color .15s, background .15s; cursor: pointer; }
-.dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
-.dropzone strong { display: block; color: var(--text); font-weight: 500; margin: 8px 0 2px; }
-.dropzone small { font-size: 12px; }
-.dropzone svg { color: var(--accent); }
-.file-row { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-.file-icon { width: 36px; height: 36px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
-.file-meta { min-width: 0; flex: 1; }
-.file-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.file-size { font-size: 12px; color: var(--muted); }
-.btn-link { background: none; border: none; color: var(--danger); font-size: 12px; font-weight: 500; padding: 4px 6px; border-radius: 6px; }
-.btn-link:hover { background: #FEF2F2; }
-.hidden { display: none !important; }
+    /* Upload */
+    .dropzone {
+      border: 1.5px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center;
+      color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .dropzone input { display: none; }
+    .file-list { list-style: none; margin: 10px 0 0; padding: 0; }
+    .file-list li {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 8px; background: var(--bg); margin-bottom: 4px; font-size: 13px;
+    }
+    .file-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-list button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; }
+    .file-list button:hover { color: var(--danger); }
 
-/* Module */
-.module { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
-.module + .module { margin-top: 8px; }
-.module:hover { border-color: #CBD5E1; }
-.module:has(input:checked) { border-color: #BFDBFE; background: var(--accent-soft); }
-.module input { appearance: none; width: 18px; height: 18px; border: 1.5px solid #CBD5E1; border-radius: 5px; margin: 1px 0 0; flex: none; background: #fff; display: grid; place-items: center; cursor: pointer; }
-.module input:checked { background: var(--accent); border-color: var(--accent); }
-.module input:checked::after { content: ''; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
-.module input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.module b { display: block; font-weight: 500; }
-.module span { font-size: 12px; color: var(--muted); }
+    /* Formular-Elemente */
+    label.field { display: block; font-weight: 550; margin-bottom: 6px; }
+    select, textarea {
+      width: 100%; font: inherit; color: var(--text); background: var(--surface);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px;
+    }
+    select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 92px; }
 
-/* Modellwahl */
-.seg { display: grid; grid-template-columns: 1fr; gap: 8px; }
-.seg label { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
-.seg label:hover { border-color: #CBD5E1; }
-.seg label:has(input:checked) { border-color: #BFDBFE; background: var(--accent-soft); }
-.seg input { position: absolute; opacity: 0; pointer-events: none; }
-.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.seg b { display: block; font-weight: 500; }
-.seg span { font-size: 12px; color: var(--muted); }
+    /* Module */
+    .module {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 10px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .module:hover { border-color: #CBD5E1; }
+    .module:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+    .module input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+    .module .title { font-weight: 600; display: block; }
+    .module .desc { color: var(--muted); font-size: 12.5px; display: block; }
+    .state-msg { color: var(--muted); font-size: 13px; }
+    .state-msg.error { color: var(--danger); }
 
-/* Primärbutton */
-.btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 13px 16px; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .15s; }
-.btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
-.btn-primary:disabled { background: #93B4F0; cursor: not-allowed; }
-.spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.error { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+    /* Buttons */
+    .btn {
+      font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 11px 16px; cursor: pointer;
+      background: var(--accent); color: #fff; width: 100%; transition: background .15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); width: auto; padding: 8px 12px; font-weight: 550; }
+    .btn.secondary:hover:not(:disabled) { background: var(--bg); }
+    .link-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 12.5px; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+    .link-btn:hover { color: var(--accent); }
+    .link-btn.danger:hover { color: var(--danger); }
 
-/* Ergebnis */
-.result { min-height: 560px; display: flex; flex-direction: column; }
-.result-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); }
-.result-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
-.result-actions { display: flex; gap: 8px; }
-.empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 48px 24px; }
-.empty svg { color: #CBD5E1; margin-bottom: 12px; }
-.empty p { margin: 0; max-width: 300px; }
-.empty strong { color: var(--text); font-weight: 500; display: block; margin-bottom: 4px; }
-.loading-state { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 48px; }
-.loading-state .spinner { width: 28px; height: 28px; border-color: var(--border); border-top-color: var(--accent); margin: 0 auto 14px; }
+    /* Ergebnis */
+    .result { min-height: 320px; }
+    .result .placeholder { color: var(--muted); text-align: center; padding: 80px 20px; }
+    .result.error-box { color: var(--danger); }
+    .md h1, .md h2, .md h3, .md h4 { margin: 1.3em 0 .5em; line-height: 1.3; letter-spacing: -0.01em; }
+    .md h1 { font-size: 20px; } .md h2 { font-size: 17px; } .md h3 { font-size: 15px; } .md h4 { font-size: 14px; }
+    .md > :first-child { margin-top: 0; }
+    .md p { margin: .6em 0; }
+    .md ul, .md ol { padding-left: 22px; margin: .6em 0; }
+    .md code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+    .md hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
+    .md .table-wrap { overflow-x: auto; margin: .8em 0; }
+    .md table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    .md th, .md td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+    .md th { background: var(--bg); font-weight: 600; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff6; border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 8px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-.md { padding: 28px 36px 40px; max-width: 100%; overflow-wrap: anywhere; }
-.md h1, .md h2, .md h3 { letter-spacing: -0.01em; line-height: 1.3; }
-.md h1 { font-size: 24px; margin: 0 0 16px; }
-.md h2 { font-size: 19px; margin: 40px 0 12px; padding-top: 24px; border-top: 1px solid var(--border); }
-.md h2:first-child { margin-top: 0; padding-top: 0; border-top: none; }
-.md h3 { font-size: 15px; margin: 24px 0 8px; }
-.md p, .md li { max-width: 78ch; }
-.md p { margin: 0 0 14px; }
-.md ul, .md ol { padding-left: 22px; margin: 0 0 16px; }
-.md li { margin-bottom: 6px; }
-.md hr { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
-.md blockquote { margin: 0 0 16px; padding: 4px 16px; border-left: 3px solid var(--border); color: var(--muted); }
-.md code { background: #F1F5F9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
-.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--border); border-radius: 10px; }
-.md table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.md th { text-align: left; font-weight: 600; background: #F1F5F9; padding: 10px 14px; white-space: nowrap; border-bottom: 1px solid var(--border); }
-.md td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; min-width: 90px; }
-.md tr:last-child td { border-bottom: none; }
-.md tbody tr:nth-child(even) td { background: var(--zebra); }
-.rating { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.rating.strong-buy { background: #DCFCE7; color: #166534; }
-.rating.buy { background: #ECFCCB; color: #3F6212; }
-.rating.hold { background: #FEF3C7; color: #92400E; }
-.rating.sell { background: #FEE2E2; color: #991B1B; }
-
-/* Drawer */
-.backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .4); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
-.backdrop.open { opacity: 1; pointer-events: auto; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100vw); background: var(--card); border-left: 1px solid var(--border); box-shadow: -8px 0 32px rgba(15, 23, 42, .12); transform: translateX(100%); transition: transform .25s ease; z-index: 50; display: flex; flex-direction: column; }
-.drawer.open { transform: none; }
-.drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--border); }
-.drawer-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.drawer-body { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px 24px; min-height: 0; }
-.drawer-body p { margin: 0; color: var(--muted); }
-.drawer-body textarea { flex: 1; width: 100%; resize: none; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.6; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #F8FAFC; color: var(--text); }
-.drawer-foot { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
-
-@media (max-width: 1000px) {
-  .layout { grid-template-columns: 1fr; padding: 16px; }
-  .sidebar { position: static; }
-  .nav { padding: 0 16px; }
-  .md { padding: 20px; }
-}
-@media (prefers-reduced-motion: reduce) { .drawer, .backdrop, .spinner { transition: none; animation-duration: 2s; } }
-@media print {
-  body { background: #fff; }
-  .nav, .sidebar, .result-actions, .drawer, .backdrop { display: none !important; }
-  .layout { display: block; padding: 0; max-width: none; }
-  .card { border: none; }
-  .table-wrap { overflow: visible; }
-}
-</style>
+    /* Slide-Over Drawer */
+    .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, .35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+    .overlay.open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: var(--surface);
+      box-shadow: -8px 0 30px rgba(15, 23, 42, .12); transform: translateX(100%); transition: transform .25s ease;
+      z-index: 21; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    }
+    .drawer.open { transform: none; }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+    .drawer-head h2 { font-size: 15px; margin: 0; }
+    .drawer-body { flex: 1; display: flex; flex-direction: column; padding: 16px 20px; gap: 10px; min-height: 0; }
+    .drawer-body textarea { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; min-height: 200px; }
+    .drawer-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .badge { font-size: 12px; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; }
+    .badge[hidden] { display: none; }
+    .icon-btn { border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); }
+    .icon-btn:hover { color: var(--text); }
+  </style>
 </head>
 <body>
+  <header class="app-header">
+    <img src="/icon32.png" alt="" width="24" height="24">
+    <h1>Portfolio Analyzer</h1>
+  </header>
 
-<header class="nav">
-  <h1>Portfolio Analyzer</h1>
-  <button class="btn-secondary" id="openPrompt" type="button">
-    System-Prompt ansehen <span class="badge-count" id="moduleBadge">4 aktiv</span>
-  </button>
-</header>
+  <main class="layout">
+    <!-- Linke Spalte -->
+    <aside>
+      <section class="card">
+        <h2>Depot-Unterlagen</h2>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="file-input" accept="application/pdf,image/*" multiple>
+          PDF oder Screenshots hierher ziehen<br>oder klicken zum Auswählen
+        </label>
+        <ul class="file-list" id="file-list"></ul>
+      </section>
 
-<main class="layout">
-  <aside class="sidebar">
-    <section class="card card-pad">
-      <h2 class="card-title">Dokument</h2>
-      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Datei auswählen">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-        <strong>Datei hierher ziehen oder auswählen</strong>
-        <small>PDF, PNG oder JPG · max. 3 MB</small>
+      <section class="card">
+        <h2>Modell</h2>
+        <select id="model-select" aria-label="Modell">
+          <option value="gemini-3.8-flash">gemini-3.8-flash (Standard)</option>
+          <option value="gemini-4-neon">gemini-4-neon</option>
+          <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+        </select>
+      </section>
+
+      <section class="card">
+        <h2>Analyse-Module</h2>
+        <div id="modules"><p class="state-msg">Lade Module …</p></div>
+
+        <label class="field" for="extra-prompt" style="margin-top:16px">Zusätzliche Anweisungen (Optional)</label>
+        <textarea id="extra-prompt" placeholder="z. B. Fokussiere dich besonders auf US-Tech-Werte oder geplante Nachkäufe bis 1.000 €..."></textarea>
+      </section>
+
+      <button class="btn" id="analyze-btn" disabled>Analyse starten</button>
+
+      <div class="link-row">
+        <button class="link-btn" id="show-prompt-btn" type="button">System-Prompt ansehen</button>
+        <button class="link-btn danger" id="reset-settings-btn" type="button">Einstellungen zurücksetzen</button>
       </div>
-      <input type="file" id="fileInput" accept="application/pdf,image/png,image/jpeg" class="hidden">
-      <div class="file-row hidden" id="fileRow">
-        <div class="file-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
-        </div>
-        <div class="file-meta">
-          <div class="file-name" id="fileName"></div>
-          <div class="file-size" id="fileSize"></div>
-        </div>
-        <button class="btn-link" id="removeFile" type="button">Entfernen</button>
+    </aside>
+
+    <!-- Rechte Spalte -->
+    <section class="card result" id="result">
+      <div class="placeholder">Lade Unterlagen hoch und starte die Analyse.</div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Drawer -->
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-label="System-Prompt">
+    <div class="drawer-head">
+      <h2>System-Prompt <span class="badge" id="override-badge" hidden>manuell bearbeitet</span></h2>
+      <button class="icon-btn" id="drawer-close" aria-label="Schließen">&times;</button>
+    </div>
+    <div class="drawer-body">
+      <textarea id="prompt-editor" spellcheck="false"></textarea>
+      <div class="drawer-foot">
+        <button class="btn secondary" id="prompt-reset" type="button">Auf Standard zurücksetzen</button>
+        <span class="state-msg" id="prompt-hint">Änderungen werden automatisch gespeichert.</span>
       </div>
-    </section>
-
-    <section class="card card-pad">
-      <h2 class="card-title">Analyse-Module</h2>
-      <label class="module"><input type="checkbox" data-module="modul_1" checked><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Buy / Strong Buy / Hold / Sell</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_2" checked><div><b>Dividendenrendite &amp; Ausschüttungs-Check</b><span>Rendite, Wachstum, Payout Ratio</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_3" checked><div><b>Asset Allocation</b><span>Über-/Unterbewertung &amp; Klumpenrisiken</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_4" checked><div><b>Die 3 wichtigsten nächsten Steps</b><span>Top-3-Action-Plan</span></div></label>
-    </section>
-
-    <section class="card card-pad">
-      <h2 class="card-title">Modell</h2>
-      <div class="seg" role="radiogroup" aria-label="Gemini-Modell">
-        <label><input type="radio" name="model" value="gemini-3.8-flash" checked><b>Gemini 3.8 Flash</b><span>Schnell</span></label>
-        <label><input type="radio" name="model" value="gemini-4-neon"><b>Gemini 4 Neon</b><span>Reasoning, langsamer</span></label>
-        <label><input type="radio" name="model" value="gemini-4-hydrogen"><b>Gemini 4 Hydrogen</b><span>Weitere Modelloption</span></label>
-      </div>
-    </section>
-
-    <button class="btn-primary" id="analyzeBtn" type="button" disabled>Depot mit Gemini analysieren</button>
-    <div class="error hidden" id="errorBox" role="alert"></div>
+    </div>
   </aside>
 
-  <section class="card result" id="resultCard">
-    <div class="result-head">
-      <h2>Analyse</h2>
-      <div class="result-actions hidden" id="resultActions">
-        <button class="btn-secondary" id="copyBtn" type="button">Markdown kopieren</button>
-        <button class="btn-secondary" id="printBtn" type="button">Drucken / PDF</button>
-      </div>
-    </div>
-    <div class="empty" id="emptyState">
-      <div>
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-        <p><strong>Noch keine Analyse</strong>Lade links einen Depotauszug als PDF oder Screenshot hoch, um zu starten.</p>
-      </div>
-    </div>
-    <div class="loading-state hidden" id="loadingState">
-      <div><div class="spinner"></div><span id="loadingText">Analyse läuft …</span></div>
-    </div>
-    <article class="md hidden" id="output"></article>
-  </section>
-</main>
+  <script>
+  (() => {
+    'use strict';
 
-<div class="backdrop" id="backdrop"></div>
-<aside class="drawer" id="drawer" aria-hidden="true" aria-label="System-Prompt">
-  <div class="drawer-head">
-    <h2>System-Prompt</h2>
-    <button class="btn-secondary" id="closePrompt" type="button">Schließen</button>
-  </div>
-  <div class="drawer-body">
-    <p>Der Prompt wird automatisch aus dem Basis-Prompt und den gewählten Analyse-Modulen zusammengesetzt. Du kannst den Text hier direkt anpassen. Ändern sich die Module, wird er neu erzeugt.</p>
-    <textarea id="promptArea" spellcheck="false"></textarea>
-  </div>
-  <div class="drawer-foot">
-    <span id="promptMeta"></span>
-    <button class="btn-secondary" id="resetPrompt" type="button">Auf Standard zurücksetzen</button>
-  </div>
-</aside>
-
-<script>
-(function () {
-  'use strict';
-
-  const MAX_BYTES = 3 * 1024 * 1024;
-  const ALLOWED = ['application/pdf', 'image/png', 'image/jpeg'];
-  const MODULE_ORDER = ['modul_1', 'modul_2', 'modul_3', 'modul_4'];
-  const $ = (id) => document.getElementById(id);
-
-  let file = null;
-  let markdown = '';
-  let loadingTimer = null;
-
-  function init() {
-    const els = {
-      dropzone: $('dropzone'), fileInput: $('fileInput'), fileRow: $('fileRow'),
-      fileName: $('fileName'), fileSize: $('fileSize'), removeFile: $('removeFile'),
-      analyzeBtn: $('analyzeBtn'), errorBox: $('errorBox'),
-      emptyState: $('emptyState'), loadingState: $('loadingState'), loadingText: $('loadingText'),
-      output: $('output'), resultActions: $('resultActions'),
-      copyBtn: $('copyBtn'), printBtn: $('printBtn'),
-      drawer: $('drawer'), backdrop: $('backdrop'), promptArea: $('promptArea'), promptMeta: $('promptMeta'),
-      badge: $('moduleBadge')
+    /* ============================ Konfiguration ============================ */
+    const CONFIG = {
+      promptsUrl: '/prompts.json',
+      apiEndpoint: '/api/analyze',
+      storageKey: 'portfolioAnalyzer.settings.v1',
+      maxTotalBytes: 4 * 1024 * 1024 // Vercel-Body-Limit (~4,5 MB inkl. Base64-Overhead beachten)
     };
-    const checkboxes = Array.from(document.querySelectorAll('input[data-module]'));
 
-    /* ---------- System-Prompt ---------- */
-    function buildPrompt() {
-      const active = MODULE_ORDER.filter((key) => checkboxes.find((c) => c.dataset.module === key).checked);
-      return [PROMPT_CONFIG.base].concat(active.map((k) => PROMPT_CONFIG.modules[k])).join('\n\n');
-    }
-    function updatePromptMeta() {
-      els.promptMeta.textContent = els.promptArea.value.length.toLocaleString('de-DE') + ' Zeichen';
-    }
-    function refreshPrompt() {
-      const count = checkboxes.filter((c) => c.checked).length;
-      els.badge.textContent = count + ' aktiv';
-      els.promptArea.value = buildPrompt();
-      updatePromptMeta();
-      updateAnalyzeState();
-    }
-    checkboxes.forEach((c) => c.addEventListener('change', refreshPrompt));
-    els.promptArea.addEventListener('input', updatePromptMeta);
-    $('resetPrompt').addEventListener('click', refreshPrompt);
+    /* ============================ Storage ============================ */
+    const Storage = {
+      defaults: () => ({ checked: {}, extra: '', promptOverride: null, model: null }),
+      load() {
+        try {
+          const raw = localStorage.getItem(CONFIG.storageKey);
+          return { ...this.defaults(), ...(raw ? JSON.parse(raw) : {}) };
+        } catch { return this.defaults(); }
+      },
+      save(settings) {
+        try { localStorage.setItem(CONFIG.storageKey, JSON.stringify(settings)); } catch { /* Quota/Privatmodus */ }
+      },
+      clear() {
+        try { localStorage.removeItem(CONFIG.storageKey); } catch { /* ignorieren */ }
+      }
+    };
 
-    /* ---------- Drawer ---------- */
+    /* ============================ State ============================ */
+    const state = {
+      prompts: null,                 // { base, modules[] }
+      settings: Storage.load(),
+      files: []                      // { name, mimeType, size, data(base64) }
+    };
+    const persist = () => Storage.save(state.settings);
+
+    /* ============================ DOM ============================ */
+    const $ = (id) => document.getElementById(id);
+    const el = {
+      modules: $('modules'), extra: $('extra-prompt'), model: $('model-select'),
+      analyze: $('analyze-btn'), showPrompt: $('show-prompt-btn'), resetSettings: $('reset-settings-btn'),
+      result: $('result'), dropzone: $('dropzone'), fileInput: $('file-input'), fileList: $('file-list'),
+      overlay: $('overlay'), drawer: $('drawer'), drawerClose: $('drawer-close'),
+      editor: $('prompt-editor'), promptReset: $('prompt-reset'), badge: $('override-badge')
+    };
+
+    /* ============================ Prompt-Logik ============================ */
+    const PromptBuilder = {
+      isChecked(m) {
+        const v = state.settings.checked[m.id];
+        return typeof v === 'boolean' ? v : !!m.defaultChecked;
+      },
+      compose() {
+        if (!state.prompts) return '';
+        const parts = [state.prompts.base.trim()];
+        state.prompts.modules.filter((m) => this.isChecked(m)).forEach((m) => {
+          parts.push(`[MODUL: ${m.label}]\n${m.prompt.trim()}`);
+        });
+        const extra = state.settings.extra.trim();
+        if (extra) parts.push(`[BENUTZERDEFINIERTE ZUSATZANWEISUNGEN]\n${extra}`);
+        return parts.join('\n\n');
+      },
+      effective() {
+        return state.settings.promptOverride ?? this.compose();
+      }
+    };
+
+    /* ============================ UI: Module ============================ */
+    function renderModules() {
+      el.modules.replaceChildren();
+      state.prompts.modules.forEach((m) => {
+        const label = document.createElement('label');
+        label.className = 'module';
+
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = PromptBuilder.isChecked(m);
+        input.dataset.id = m.id;
+
+        const text = document.createElement('span');
+        const title = document.createElement('span');
+        title.className = 'title'; title.textContent = m.label;
+        const desc = document.createElement('span');
+        desc.className = 'desc'; desc.textContent = m.description || '';
+        text.append(title, desc);
+
+        label.append(input, text);
+        el.modules.append(label);
+      });
+    }
+
+    function onModuleChange(e) {
+      const id = e.target?.dataset?.id;
+      if (!id) return;
+      state.settings.checked[id] = e.target.checked;
+      persist();
+      refreshPromptView();
+    }
+
+    /* ============================ UI: Drawer ============================ */
+    function refreshPromptView() {
+      el.badge.hidden = state.settings.promptOverride === null;
+      if (document.activeElement !== el.editor) el.editor.value = PromptBuilder.effective();
+    }
+
     function openDrawer() {
-      els.drawer.classList.add('open'); els.backdrop.classList.add('open');
-      els.drawer.setAttribute('aria-hidden', 'false');
-      setTimeout(() => els.promptArea.focus(), 250);
+      el.editor.value = PromptBuilder.effective();
+      el.badge.hidden = state.settings.promptOverride === null;
+      el.drawer.classList.add('open'); el.overlay.classList.add('open');
+      el.drawer.setAttribute('aria-hidden', 'false');
     }
     function closeDrawer() {
-      els.drawer.classList.remove('open'); els.backdrop.classList.remove('open');
-      els.drawer.setAttribute('aria-hidden', 'true');
+      el.drawer.classList.remove('open'); el.overlay.classList.remove('open');
+      el.drawer.setAttribute('aria-hidden', 'true');
     }
-    $('openPrompt').addEventListener('click', openDrawer);
-    $('closePrompt').addEventListener('click', closeDrawer);
-    els.backdrop.addEventListener('click', closeDrawer);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
 
-    /* ---------- Upload ---------- */
-    function formatSize(bytes) {
-      return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(0) + ' KB' : (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    function onEditorInput() {
+      const value = el.editor.value;
+      // Entspricht der Text wieder dem Standard, ist es kein Override mehr.
+      state.settings.promptOverride = value === PromptBuilder.compose() ? null : value;
+      el.badge.hidden = state.settings.promptOverride === null;
+      persist();
     }
-    function showError(msg) {
-      els.errorBox.textContent = msg;
-      els.errorBox.classList.remove('hidden');
-    }
-    function clearError() { els.errorBox.classList.add('hidden'); }
-    function updateAnalyzeState() {
-      const anyModule = checkboxes.some((c) => c.checked);
-      els.analyzeBtn.disabled = !(file && anyModule);
-    }
-    function setFile(f) {
-      clearError();
-      if (!f) return;
-      if (!ALLOWED.includes(f.type)) { showError('Dateityp nicht unterstützt. Bitte lade ein PDF, PNG oder JPG hoch.'); return; }
-      if (f.size > MAX_BYTES) { showError('Die Datei ist zu groß (' + formatSize(f.size) + '). Maximal 3 MB sind erlaubt.'); return; }
-      file = f;
-      els.fileName.textContent = f.name;
-      els.fileSize.textContent = formatSize(f.size);
-      els.dropzone.classList.add('hidden');
-      els.fileRow.classList.remove('hidden');
-      updateAnalyzeState();
-    }
-    function removeFile() {
-      file = null;
-      els.fileInput.value = '';
-      els.fileRow.classList.add('hidden');
-      els.dropzone.classList.remove('hidden');
-      updateAnalyzeState();
-    }
-    els.dropzone.addEventListener('click', () => els.fileInput.click());
-    els.dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.fileInput.click(); } });
-    els.fileInput.addEventListener('change', () => setFile(els.fileInput.files[0]));
-    els.removeFile.addEventListener('click', removeFile);
-    ['dragenter', 'dragover'].forEach((ev) => els.dropzone.addEventListener(ev, (e) => { e.preventDefault(); els.dropzone.classList.add('drag'); }));
-    ['dragleave', 'drop'].forEach((ev) => els.dropzone.addEventListener(ev, (e) => { e.preventDefault(); els.dropzone.classList.remove('drag'); }));
-    els.dropzone.addEventListener('drop', (e) => setFile(e.dataTransfer.files[0]));
 
-    /* ---------- Analyse ---------- */
-    function toBase64(f) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = () => reject(new Error('Die Datei konnte nicht gelesen werden.'));
-        reader.readAsDataURL(f);
-      });
+    function resetPromptOverride() {
+      state.settings.promptOverride = null;
+      persist();
+      el.editor.value = PromptBuilder.compose();
+      el.badge.hidden = true;
     }
-    function setLoading(on) {
-      els.analyzeBtn.disabled = on || !file;
-      els.analyzeBtn.innerHTML = on
-        ? '<span class="spinner"></span><span id="btnStatus">Datei wird vorbereitet …</span>'
-        : 'Depot mit Gemini analysieren';
-      els.loadingState.classList.toggle('hidden', !on);
-      if (on) { els.emptyState.classList.add('hidden'); els.output.classList.add('hidden'); els.resultActions.classList.add('hidden'); }
-      clearInterval(loadingTimer);
-      if (on) {
-        const steps = ['Datei wird vorbereitet …', 'Gemini liest das Dokument …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
-        let i = 0;
-        loadingTimer = setInterval(() => {
-          i = Math.min(i + 1, steps.length - 1);
-          const s = $('btnStatus'); if (s) s.textContent = steps[i];
-          els.loadingText.textContent = steps[i];
-        }, 4000);
-      }
+
+    /* ============================ UI: Einstellungen ============================ */
+    function resetAllSettings() {
+      if (!confirm('Alle gespeicherten Einstellungen zurücksetzen und Standardwerte wiederherstellen?')) return;
+      Storage.clear();
+      state.settings = Storage.defaults();
+      el.extra.value = '';
+      el.model.selectedIndex = 0;
+      renderModules();
+      refreshPromptView();
     }
-    function decorateTables(root) {
-      root.querySelectorAll('table').forEach((table) => {
-        const wrap = document.createElement('div');
-        wrap.className = 'table-wrap';
-        table.parentNode.insertBefore(wrap, table);
-        wrap.appendChild(table);
-      });
-      const map = { 'strong buy': 'strong-buy', 'buy': 'buy', 'hold': 'hold', 'sell': 'sell' };
-      root.querySelectorAll('td').forEach((td) => {
-        const key = td.textContent.trim().toLowerCase();
-        if (map[key]) {
-          const span = document.createElement('span');
-          span.className = 'rating ' + map[key];
-          span.textContent = td.textContent.trim();
-          td.textContent = '';
-          td.appendChild(span);
+
+    /* ============================ Dateien ============================ */
+    const Files = {
+      async add(fileList) {
+        for (const f of fileList) {
+          if (!/^(application\/pdf|image\/)/.test(f.type)) continue;
+          state.files.push({ name: f.name, mimeType: f.type, size: f.size, data: await this.toBase64(f) });
         }
-      });
-    }
-    function render(md) {
-      const raw = marked.parse(md, { gfm: true, breaks: false });
-      els.output.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
-      decorateTables(els.output);
-      els.output.classList.remove('hidden');
-      els.resultActions.classList.remove('hidden');
-    }
+        this.render();
+      },
+      toBase64(file) {
+        return new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result).split(',')[1]);
+          r.onerror = () => reject(r.error);
+          r.readAsDataURL(file);
+        });
+      },
+      remove(i) { state.files.splice(i, 1); this.render(); },
+      render() {
+        el.fileList.replaceChildren();
+        state.files.forEach((f, i) => {
+          const li = document.createElement('li');
+          const name = document.createElement('span');
+          name.className = 'name'; name.textContent = `${f.name} (${(f.size / 1024).toFixed(0)} KB)`;
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.textContent = '×'; btn.setAttribute('aria-label', 'Entfernen');
+          btn.addEventListener('click', () => this.remove(i));
+          li.append(name, btn);
+          el.fileList.append(li);
+        });
+        el.analyze.disabled = state.files.length === 0 || !state.prompts;
+      },
+      totalBytes: () => state.files.reduce((s, f) => s + f.size, 0)
+    };
 
-    els.analyzeBtn.addEventListener('click', async () => {
-      if (!file) return;
-      clearError();
-      const systemPrompt = els.promptArea.value.trim();
-      if (!systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
-      setLoading(true);
-      try {
-        const fileBase64 = await toBase64(file);
-        const res = await fetch('/api/analyze', {
+    /* ============================ API ============================ */
+    // Falls dein api/analyze.js ein anderes Request-/Response-Format erwartet,
+    // genügt es, diese beiden Funktionen anzupassen.
+    const Api = {
+      buildBody({ files, systemPrompt, model }) {
+        return {
+          model,
+          systemPrompt,
+          files: files.map(({ name, mimeType, data }) => ({ name, mimeType, data }))
+        };
+      },
+      extractText(data) {
+        return data.text ?? data.result ?? data.analysis ?? data.output ?? JSON.stringify(data, null, 2);
+      },
+      async analyze(payload) {
+        const res = await fetch(CONFIG.apiEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileBase64, mimeType: file.type, systemPrompt, model: document.querySelector('input[name="model"]:checked').value })
+          body: JSON.stringify(this.buildBody(payload))
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' bei der Analyse.');
-        markdown = data.result;
-        setLoading(false);
-        render(markdown);
-      } catch (err) {
-        setLoading(false);
-        els.emptyState.classList.toggle('hidden', !els.output.classList.contains('hidden'));
-        if (els.output.classList.contains('hidden')) els.emptyState.classList.remove('hidden');
-        showError(err.message || 'Unbekannter Fehler.');
+        let data = null;
+        try { data = await res.json(); } catch { /* kein JSON */ }
+        if (!res.ok) {
+          const msg = data?.error || data?.message || `HTTP ${res.status}`;
+          throw new Error(res.status === 504 ? `${msg} – Zeitüberschreitung, bitte ein schnelleres Modell wählen.` : msg);
+        }
+        return this.extractText(data || {});
       }
-    });
+    };
 
-    /* ---------- Ergebnis-Aktionen ---------- */
-    els.copyBtn.addEventListener('click', async () => {
+    /* ============================ Markdown (minimal) ============================ */
+    const Markdown = {
+      esc: (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+      inline(s) {
+        return this.esc(s)
+          .replace(/`([^`]+)`/g, '<code>$1</code>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+      },
+      render(src) {
+        const lines = src.replace(/\r\n?/g, '\n').split('\n');
+        const out = [];
+        let i = 0;
+        const isRow = (l) => /^\s*\|.*\|\s*$/.test(l);
+        const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+
+        while (i < lines.length) {
+          const line = lines[i];
+          if (!line.trim()) { i++; continue; }
+
+          let m;
+          if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+            out.push(`<h${m[1].length}>${this.inline(m[2])}</h${m[1].length}>`); i++; continue;
+          }
+          if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+
+          if (isRow(line) && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1])) {
+            const head = cells(line); i += 2;
+            const body = [];
+            while (i < lines.length && isRow(lines[i])) body.push(cells(lines[i++]));
+            out.push('<div class="table-wrap"><table><thead><tr>' +
+              head.map((c) => `<th>${this.inline(c)}</th>`).join('') + '</tr></thead><tbody>' +
+              body.map((r) => '<tr>' + r.map((c) => `<td>${this.inline(c)}</td>`).join('') + '</tr>').join('') +
+              '</tbody></table></div>');
+            continue;
+          }
+
+          if (/^\s*[-*]\s+/.test(line) || /^\s*\d+[.)]\s+/.test(line)) {
+            const ordered = /^\s*\d+[.)]\s+/.test(line);
+            const items = [];
+            while (i < lines.length && (ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*]\s+/).test(lines[i])) {
+              items.push(lines[i].replace(ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*]\s+/, '')); i++;
+            }
+            const tag = ordered ? 'ol' : 'ul';
+            out.push(`<${tag}>${items.map((t) => `<li>${this.inline(t)}</li>`).join('')}</${tag}>`);
+            continue;
+          }
+
+          const para = [];
+          while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|\s*[-*]\s+|\s*\d+[.)]\s+)/.test(lines[i]) && !isRow(lines[i])) para.push(lines[i++]);
+          if (!para.length) { para.push(lines[i++]); }
+          out.push(`<p>${this.inline(para.join(' '))}</p>`);
+        }
+        return out.join('\n');
+      }
+    };
+
+    /* ============================ Analyse ausführen ============================ */
+    async function runAnalysis() {
+      if (Files.totalBytes() > CONFIG.maxTotalBytes) {
+        showError('Die Dateien sind zusammen zu groß (max. ca. 4 MB). Bitte weniger oder kleinere Dateien wählen.');
+        return;
+      }
+      const label = el.analyze.textContent;
+      el.analyze.disabled = true;
+      el.analyze.innerHTML = '<span class="spinner"></span>Analysiere …';
       try {
-        await navigator.clipboard.writeText(markdown);
-        els.copyBtn.textContent = 'Kopiert!';
-      } catch {
-        els.copyBtn.textContent = 'Kopieren fehlgeschlagen';
+        const text = await Api.analyze({
+          files: state.files,
+          systemPrompt: PromptBuilder.effective(),
+          model: el.model.value
+        });
+        el.result.className = 'card result md';
+        el.result.innerHTML = Markdown.render(text);
+      } catch (err) {
+        showError(err.message || 'Unbekannter Fehler.');
+      } finally {
+        el.analyze.textContent = label;
+        el.analyze.disabled = state.files.length === 0;
       }
-      setTimeout(() => { els.copyBtn.textContent = 'Markdown kopieren'; }, 1800);
-    });
-    els.printBtn.addEventListener('click', () => window.print());
+    }
 
-    refreshPrompt();
-  }
+    function showError(message) {
+      el.result.className = 'card result error-box';
+      el.result.textContent = `Fehler: ${message}`;
+    }
 
-  document.addEventListener('DOMContentLoaded', init);
-})();
-</script>
+    /* ============================ Prompts laden ============================ */
+    async function loadPrompts() {
+      el.modules.innerHTML = '<p class="state-msg">Lade Module …</p>';
+      try {
+        const res = await fetch(CONFIG.promptsUrl, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (typeof data.base !== 'string' || !Array.isArray(data.modules)) throw new Error('Ungültiges Format');
+        state.prompts = data;
+        renderModules();
+        refreshPromptView();
+        Files.render();
+      } catch (err) {
+        el.modules.replaceChildren();
+        const p = document.createElement('p');
+        p.className = 'state-msg error';
+        p.textContent = `prompts.json konnte nicht geladen werden (${err.message}). `;
+        const retry = document.createElement('button');
+        retry.className = 'link-btn'; retry.type = 'button'; retry.textContent = 'Erneut versuchen';
+        retry.addEventListener('click', loadPrompts);
+        p.append(retry);
+        el.modules.append(p);
+      }
+    }
 
-<script>
-// ====== SYSTEM PROMPTS (HIER MANUELL ANPASSBAR) ======
-const PROMPT_CONFIG = {
-  base: `Du bist ein präziser, objektiver Finanz- und Portfolio-Analyst. Deine Aufgabe ist es, das hochgeladene Depot-Dokument (z. B. Trade Republic Depotauszug oder Asset-Allocation-PDF) strukturiert, datenbasiert und verständlich auf Deutsch zu analysieren.
+    /* ============================ Init ============================ */
+    function bindEvents() {
+      el.modules.addEventListener('change', onModuleChange);
+      el.extra.addEventListener('input', () => {
+        state.settings.extra = el.extra.value;
+        persist();
+        refreshPromptView();
+      });
+      el.model.addEventListener('change', () => { state.settings.model = el.model.value; persist(); });
 
-ALLGEMEINE REGELN:
-- Extrahiere alle Positionen (Name, ISIN/Ticker, Stückzahl, aktueller Kurswert, Positionsgröße in %, und – falls im Dokument erkennbar – Einstandskurs / Gewinn & Verlust).
-- Nutze für deine Auswertung ausschließlich die im Dokument enthaltenen Fakten sowie fundiertes Finanzwissen; erfinde keine Kursdaten, wenn dir keine Echtzeitdaten vorliegen, und kennzeichne Schätzungen transparent.
-- Formatiere deine Ausgabe sauber in übersichtlichem Markdown (Tabellen für Vergleiche, Fettgedrucktes für Kernaussagen, klare Überschriften).
-- Gib keine Anlageberatung im rechtlichen Sinne, sondern eine analytische Entscheidungsgrundlage.
-- Bearbeite ausschließlich die unten aktivierten Analyse-Module in genau der vorgegebenen Reihenfolge.`,
+      el.analyze.addEventListener('click', runAnalysis);
+      el.showPrompt.addEventListener('click', openDrawer);
+      el.resetSettings.addEventListener('click', resetAllSettings);
 
-  modules: {
-    modul_1: `[MODUL: EINZELWERTANALYSE & EINSTUFUNG]
-Analysiere jede einzelne Aktie und jeden ETF aus dem Dokument in einer übersichtlichen Tabelle und mit einer kurzen Begründung je Wert:
-1. Spalten der Tabelle: Wertpapier | Depotanteil (%) | Fundamentale Bewertung (günstig / fair / teuer) | Charttechnischer & strategischer Trend | Einstufung.
-2. Vergib für jeden Wert eine klare Einstufung aus genau diesen vier Stufen: Strong Buy, Buy, Hold, Sell.
-3. Begründe in 1–2 prägnanten Sätzen pro Position die charttechnische Verfassung (Trendstruktur, Unterstützungen/Widerstände) und die fundamentale Lage.`,
+      el.drawerClose.addEventListener('click', closeDrawer);
+      el.overlay.addEventListener('click', closeDrawer);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+      el.editor.addEventListener('input', onEditorInput);
+      el.promptReset.addEventListener('click', resetPromptOverride);
 
-    modul_2: `[MODUL: DIVIDENDENANALYSE]
-Führe eine detaillierte Dividenden-Auswertung des Portfolios durch:
-1. Berechne bzw. schätze für jede Position die aktuelle Dividendenrendite (%), das Dividendenwachstum der letzten Jahre sowie die Ausschüttungsquote (Payout Ratio).
-2. Berechne die gewichtete Gesamt-Dividendenrendite des gesamten Portfolios sowie die voraussichtlichen jährlichen Brutto-Dividendeneinnahmen in Euro auf Basis der aktuellen Positionswerte.
-3. Hebe hervor, welche Werte verlässliche Dividendenwachstumswerte sind und wo eventuelle Kürzungsrisiken bestehen.`,
+      el.fileInput.addEventListener('change', async () => { await Files.add(el.fileInput.files); el.fileInput.value = ''; });
+      ['dragenter', 'dragover'].forEach((t) => el.dropzone.addEventListener(t, (e) => { e.preventDefault(); el.dropzone.classList.add('drag'); }));
+      ['dragleave', 'drop'].forEach((t) => el.dropzone.addEventListener(t, (e) => { e.preventDefault(); el.dropzone.classList.remove('drag'); }));
+      el.dropzone.addEventListener('drop', (e) => Files.add(e.dataTransfer.files));
+    }
 
-    modul_3: `[MODUL: ASSET ALLOCATION & BEWERTUNGS-CHECK]
-Bewerte die strategische Gesamtstruktur des Portfolios:
-1. Schlüssele die Gewichtung nach Anlageklassen (Aktien, ETFs, Cash, Sonstiges), Sektoren und Regionen auf.
-2. Identifiziere klare Übergewichtungen / Klumpenrisiken (einzelne Positionen > 10 % oder Sektoren > 30 %) sowie unterrepräsentierte Bereiche.
-3. Bewerte auf Sektorebene, welche Bereiche im Depot aktuell fundamental überbewertet und welche unterbewertet sind.`,
+    function restoreSettings() {
+      el.extra.value = state.settings.extra || '';
+      if (state.settings.model && [...el.model.options].some((o) => o.value === state.settings.model)) {
+        el.model.value = state.settings.model;
+      }
+    }
 
-    modul_4: `[MODUL: TOP 3 HANDLUNGSEMPFEHLUNGEN]
-Leite aus der gesamten Depot-Analyse die exakt 3 wichtigsten und konkretesten nächsten Schritte ab, die jetzt umgesetzt werden sollten:
-- Priorisiere nach größtem Hebel für Rendite, Risikoreduktion oder Diversifikation.
-- Formuliere jeden Punkt als klaren Aktionsschritt mit: (1) Konkrete Maßnahme, (2) Begründung anhand der Depotdaten, (3) Erwarteter Effekt auf das Portfolio.`
-  }
-};
-</script>
+    function registerServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Service Worker fehlgeschlagen:', err));
+      });
+    }
+
+    bindEvents();
+    restoreSettings();
+    loadPrompts();
+    registerServiceWorker();
+  })();
+  </script>
 </body>
 </html>
