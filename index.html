@@ -63,7 +63,7 @@ button { font-family: inherit; cursor: pointer; }
 .module span { font-size: 12px; color: var(--muted); }
 
 /* Modellwahl */
-.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .seg label { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
 .seg label:hover { border-color: #CBD5E1; }
 .seg label:has(input:checked) { border-color: #BFDBFE; background: var(--accent-soft); }
@@ -187,8 +187,9 @@ button { font-family: inherit; cursor: pointer; }
     <section class="card card-pad">
       <h2 class="card-title">Modell</h2>
       <div class="seg" role="radiogroup" aria-label="Gemini-Modell">
-        <label><input type="radio" name="model" value="gemini-3.8-flash"><b>Gemini 3.8 Flash</b><span>Schnell</span></label>
-        <label><input type="radio" name="model" value="gemini-4-neon" checked><b>Gemini 4 Neon</b><span>Reasoning, langsamer</span></label>
+        <label><input type="radio" name="model" value="gemini-3.8-flash" checked><b>Gemini 3.8 Flash</b><span>Schnell</span></label>
+        <label><input type="radio" name="model" value="gemini-4-neon"><b>Gemini 4 Neon</b><span>Reasoning, langsamer</span></label>
+        <label><input type="radio" name="model" value="gemini-4-hydrogen"><b>Gemini 4 Hydrogen</b><span>Weitere Modelloption</span></label>
       </div>
     </section>
 
