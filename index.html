@@ -158,10 +158,10 @@
     <!-- Linke Spalte -->
     <aside>
       <section class="card">
-        <h2>Depot-Unterlagen</h2>
+        <h2>Depot-Unterlage</h2>
         <label class="dropzone" id="dropzone">
-          <input type="file" id="file-input" accept="application/pdf,image/*" multiple>
-          PDF oder Screenshots hierher ziehen<br>oder klicken zum Auswählen
+          <input type="file" id="file-input" accept="application/pdf,image/png,image/jpeg">
+          PDF oder Screenshot (PNG/JPG) hierher ziehen<br>oder klicken zum Auswählen
         </label>
         <ul class="file-list" id="file-list"></ul>
       </section>
@@ -222,7 +222,8 @@
       promptsUrl: '/prompts.json',
       apiEndpoint: '/api/analyze',
       storageKey: 'portfolioAnalyzer.settings.v1',
-      maxTotalBytes: 4 * 1024 * 1024 // Vercel-Body-Limit (~4,5 MB inkl. Base64-Overhead beachten)
+      allowedMime: ['application/pdf', 'image/png', 'image/jpeg'],
+      maxBase64Length: 4.2 * 1024 * 1024 // wie in api/analyze.js (entspricht ca. 3 MB Originaldatei)
     };
 
     /* ============================ Storage ============================ */
@@ -358,11 +359,20 @@
 
     /* ============================ Dateien ============================ */
     const Files = {
+      // Die API verarbeitet genau eine Datei pro Analyse; eine neue Datei ersetzt die alte.
       async add(fileList) {
-        for (const f of fileList) {
-          if (!/^(application\/pdf|image\/)/.test(f.type)) continue;
-          state.files.push({ name: f.name, mimeType: f.type, size: f.size, data: await this.toBase64(f) });
+        const f = fileList && fileList[0];
+        if (!f) return;
+        if (!CONFIG.allowedMime.includes(f.type)) {
+          showError('Dateityp nicht unterstützt. Erlaubt sind PDF, PNG und JPG.');
+          return;
         }
+        const data = await this.toBase64(f);
+        if (data.length > CONFIG.maxBase64Length) {
+          showError('Die Datei ist zu groß (max. ca. 3 MB). Bitte eine kleinere Datei wählen.');
+          return;
+        }
+        state.files = [{ name: f.name, mimeType: f.type, size: f.size, data }];
         this.render();
       },
       toBase64(file) {
@@ -387,23 +397,19 @@
           el.fileList.append(li);
         });
         el.analyze.disabled = state.files.length === 0 || !state.prompts;
-      },
-      totalBytes: () => state.files.reduce((s, f) => s + f.size, 0)
+      }
     };
 
     /* ============================ API ============================ */
     // Falls dein api/analyze.js ein anderes Request-/Response-Format erwartet,
     // genügt es, diese beiden Funktionen anzupassen.
     const Api = {
-      buildBody({ files, systemPrompt, model }) {
-        return {
-          model,
-          systemPrompt,
-          files: files.map(({ name, mimeType, data }) => ({ name, mimeType, data }))
-        };
+      // Entspricht api/analyze.js: { fileBase64, mimeType, systemPrompt, model } -> { result }
+      buildBody({ file, systemPrompt, model }) {
+        return { fileBase64: file.data, mimeType: file.mimeType, systemPrompt, model };
       },
       extractText(data) {
-        return data.text ?? data.result ?? data.analysis ?? data.output ?? JSON.stringify(data, null, 2);
+        return data.result ?? '';
       },
       async analyze(payload) {
         const res = await fetch(CONFIG.apiEndpoint, {
@@ -480,16 +486,12 @@
 
     /* ============================ Analyse ausführen ============================ */
     async function runAnalysis() {
-      if (Files.totalBytes() > CONFIG.maxTotalBytes) {
-        showError('Die Dateien sind zusammen zu groß (max. ca. 4 MB). Bitte weniger oder kleinere Dateien wählen.');
-        return;
-      }
       const label = el.analyze.textContent;
       el.analyze.disabled = true;
       el.analyze.innerHTML = '<span class="spinner"></span>Analysiere …';
       try {
         const text = await Api.analyze({
-          files: state.files,
+          file: state.files[0],
           systemPrompt: PromptBuilder.effective(),
           model: el.model.value
         });
