@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Portfolio Analyzer</title>
+  <title>AssetAnalyzer</title>
   <meta name="description" content="KI-gestützte Analyse deines Trade-Republic-Depots.">
   <meta name="theme-color" content="#2563EB">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Portfolio">
+  <meta name="apple-mobile-web-app-title" content="AssetAnalyzer">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="/icon32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/icon192.png">
@@ -39,10 +39,10 @@
     }
     header.app-header {
       display: flex; align-items: center; gap: 10px;
-      padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border);
     }
-    header.app-header img { width: 24px; height: 24px; }
-    header.app-header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+    header.app-header img { width: 44px; height: 44px; border-radius: 10px; }
+    header.app-header h1 { font-size: 20px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
 
     .layout {
       display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px;
@@ -113,7 +113,10 @@
     /* Ergebnis */
     .result { min-height: 320px; }
     .result .placeholder { color: var(--muted); text-align: center; padding: 80px 20px; }
-    .result.error-box { color: var(--danger); }
+    #result-body.error-box { color: var(--danger); }
+    .result-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+    .result-tools[hidden] { display: none; }
+    .print-head { display: none; }
     .md h1, .md h2, .md h3, .md h4 { margin: 1.3em 0 .5em; line-height: 1.3; letter-spacing: -0.01em; }
     .md h1 { font-size: 20px; } .md h2 { font-size: 17px; } .md h3 { font-size: 15px; } .md h4 { font-size: 14px; }
     .md > :first-child { margin-top: 0; }
@@ -146,22 +149,33 @@
     .badge[hidden] { display: none; }
     .icon-btn { border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); }
     .icon-btn:hover { color: var(--text); }
+
+    @media print {
+      @page { margin: 16mm; }
+      body { background: #fff; font-size: 12px; }
+      .app-header, .sidebar, .overlay, .drawer, .result-tools { display: none !important; }
+      .layout { display: block; padding: 0; max-width: none; }
+      .card { border: 0; padding: 0; margin: 0; }
+      .print-head { display: block; font-weight: 650; font-size: 15px; padding-bottom: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+      .md table, .md tr { break-inside: avoid; }
+      .md h1, .md h2, .md h3, .md h4 { break-after: avoid; }
+    }
   </style>
 </head>
 <body>
   <header class="app-header">
-    <img src="/icon32.png" alt="" width="24" height="24">
-    <h1>Portfolio Analyzer</h1>
+    <img src="/icon192.png" alt="" width="44" height="44">
+    <h1>AssetAnalyzer</h1>
   </header>
 
   <main class="layout">
     <!-- Linke Spalte -->
-    <aside>
+    <aside class="sidebar">
       <section class="card">
         <h2>Depot-Unterlage</h2>
         <label class="dropzone" id="dropzone">
           <input type="file" id="file-input" accept="application/pdf,image/png,image/jpeg">
-          PDF oder Screenshot (PNG/JPG) hierher ziehen<br>oder klicken zum Auswählen
+          PDF oder Bild ablegen oder klicken
         </label>
         <ul class="file-list" id="file-list"></ul>
       </section>
@@ -169,9 +183,9 @@
       <section class="card">
         <h2>Modell</h2>
         <select id="model-select" aria-label="Modell">
-          <option value="gemini-3.8-flash">gemini-3.8-flash (Standard)</option>
-          <option value="gemini-4-neon">gemini-4-neon</option>
-          <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+          <option value="gemini-4-neon">Gemini 4 Neon</option>
+          <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+          <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash</option>
         </select>
       </section>
 
@@ -193,7 +207,11 @@
 
     <!-- Rechte Spalte -->
     <section class="card result" id="result">
-      <div class="placeholder">Lade Unterlagen hoch und starte die Analyse.</div>
+      <div class="result-tools" id="result-tools" hidden>
+        <button class="btn secondary" id="pdf-btn" type="button">Als PDF speichern</button>
+      </div>
+      <div class="print-head" id="print-head"></div>
+      <div id="result-body"><div class="placeholder">Lade eine Unterlage hoch und starte die Analyse.</div></div>
     </section>
   </main>
 
@@ -220,6 +238,7 @@
     /* ============================ Konfiguration ============================ */
     const CONFIG = {
       promptsUrl: '/prompts.json',
+      defaultModel: 'gemini-3.8-flash',
       apiEndpoint: '/api/analyze',
       storageKey: 'portfolioAnalyzer.settings.v1',
       allowedMime: ['application/pdf', 'image/png', 'image/jpeg'],
@@ -256,7 +275,7 @@
     const el = {
       modules: $('modules'), extra: $('extra-prompt'), model: $('model-select'),
       analyze: $('analyze-btn'), showPrompt: $('show-prompt-btn'), resetSettings: $('reset-settings-btn'),
-      result: $('result'), dropzone: $('dropzone'), fileInput: $('file-input'), fileList: $('file-list'),
+      result: $('result'), resultBody: $('result-body'), resultTools: $('result-tools'), pdfBtn: $('pdf-btn'), printHead: $('print-head'), dropzone: $('dropzone'), fileInput: $('file-input'), fileList: $('file-list'),
       overlay: $('overlay'), drawer: $('drawer'), drawerClose: $('drawer-close'),
       editor: $('prompt-editor'), promptReset: $('prompt-reset'), badge: $('override-badge')
     };
@@ -352,7 +371,7 @@
       Storage.clear();
       state.settings = Storage.defaults();
       el.extra.value = '';
-      el.model.selectedIndex = 0;
+      el.model.value = CONFIG.defaultModel;
       renderModules();
       refreshPromptView();
     }
@@ -495,8 +514,9 @@
           systemPrompt: PromptBuilder.effective(),
           model: el.model.value
         });
-        el.result.className = 'card result md';
-        el.result.innerHTML = Markdown.render(text);
+        el.resultBody.className = 'md';
+        el.resultBody.innerHTML = Markdown.render(text);
+        el.resultTools.hidden = false;
       } catch (err) {
         showError(err.message || 'Unbekannter Fehler.');
       } finally {
@@ -506,8 +526,20 @@
     }
 
     function showError(message) {
-      el.result.className = 'card result error-box';
-      el.result.textContent = `Fehler: ${message}`;
+      el.resultBody.className = 'error-box';
+      el.resultBody.textContent = `Fehler: ${message}`;
+      el.resultTools.hidden = true;
+    }
+
+    /* ============================ PDF-Export ============================ */
+    // Nutzt den Druckdialog des Browsers ("Als PDF speichern"): Text bleibt markier- und durchsuchbar.
+    function exportPdf() {
+      const date = new Date().toISOString().slice(0, 10);
+      const prevTitle = document.title;
+      el.printHead.textContent = `AssetAnalyzer – Depot-Analyse vom ${new Date().toLocaleDateString('de-DE')}`;
+      document.title = `AssetAnalyzer-Analyse-${date}`; // wird als Dateiname vorgeschlagen
+      window.addEventListener('afterprint', () => { document.title = prevTitle; }, { once: true });
+      window.print();
     }
 
     /* ============================ Prompts laden ============================ */
@@ -546,6 +578,7 @@
       el.model.addEventListener('change', () => { state.settings.model = el.model.value; persist(); });
 
       el.analyze.addEventListener('click', runAnalysis);
+      el.pdfBtn.addEventListener('click', exportPdf);
       el.showPrompt.addEventListener('click', openDrawer);
       el.resetSettings.addEventListener('click', resetAllSettings);
 

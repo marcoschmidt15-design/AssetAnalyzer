@@ -1,10 +1,10 @@
-/* Portfolio Analyzer – Service Worker
+/* AssetAnalyzer – Service Worker
  * - App-Shell: Navigation network-first, Assets stale-while-revalidate
  * - prompts.json: network-first (Cache nur als Offline-Fallback)
  * - /api/*: wird nie abgefangen oder gecacht
  * Bei Änderungen an der Shell CACHE_VERSION erhöhen.
  */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `portfolio-analyzer-${CACHE_VERSION}`;
 const SHELL = ['/', '/index.html', '/manifest.json', '/prompts.json'];
 const ICONS = ['/icon32.png', '/icon192.png', '/icon512.png']; // fehlende Icons brechen die Installation nicht ab

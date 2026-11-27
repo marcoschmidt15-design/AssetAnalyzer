@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Portfolio Analyzer",
-  "short_name": "Portfolio",
+  "name": "AssetAnalyzer",
+  "short_name": "AssetAnalyzer",
   "description": "KI-gestützte Analyse deines Trade-Republic-Depots.",
   "lang": "de",
   "start_url": "/",
