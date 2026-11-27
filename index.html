@@ -62,6 +62,16 @@ button { font-family: inherit; cursor: pointer; }
 .module b { display: block; font-weight: 500; }
 .module span { font-size: 12px; color: var(--muted); }
 
+/* Modellwahl */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg label { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
+.seg label:hover { border-color: #CBD5E1; }
+.seg label:has(input:checked) { border-color: #BFDBFE; background: var(--accent-soft); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg b { display: block; font-weight: 500; }
+.seg span { font-size: 12px; color: var(--muted); }
+
 /* Primärbutton */
 .btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 13px 16px; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .15s; }
 .btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
@@ -172,6 +182,14 @@ button { font-family: inherit; cursor: pointer; }
       <label class="module"><input type="checkbox" data-module="modul_2" checked><div><b>Dividendenrendite &amp; Ausschüttungs-Check</b><span>Rendite, Wachstum, Payout Ratio</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_3" checked><div><b>Asset Allocation</b><span>Über-/Unterbewertung &amp; Klumpenrisiken</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_4" checked><div><b>Die 3 wichtigsten nächsten Steps</b><span>Top-3-Action-Plan</span></div></label>
+    </section>
+
+    <section class="card card-pad">
+      <h2 class="card-title">Modell</h2>
+      <div class="seg" role="radiogroup" aria-label="Gemini-Modell">
+        <label><input type="radio" name="model" value="gemini-3.8-flash"><b>Gemini 3.8 Flash</b><span>Schnell</span></label>
+        <label><input type="radio" name="model" value="gemini-4-neon" checked><b>Gemini 4 Neon</b><span>Reasoning, langsamer</span></label>
+      </div>
     </section>
 
     <button class="btn-primary" id="analyzeBtn" type="button" disabled>Depot mit Gemini analysieren</button>
@@ -380,7 +398,7 @@ button { font-family: inherit; cursor: pointer; }
         const res = await fetch('/api/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileBase64, mimeType: file.type, systemPrompt })
+          body: JSON.stringify({ fileBase64, mimeType: file.type, systemPrompt, model: document.querySelector('input[name="model"]:checked').value })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' bei der Analyse.');
