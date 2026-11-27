@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portfolio Analyzer</title>
+<link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,6 +24,8 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Navigation */
 .nav { height: 60px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; position: sticky; top: 0; z-index: 10; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { border-radius: 6px; display: block; }
 .nav h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
 .btn-secondary { display: inline-flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; transition: background .15s, border-color .15s; }
 .btn-secondary:hover { background: var(--bg); border-color: #CBD5E1; }
@@ -150,7 +153,10 @@ button { font-family: inherit; cursor: pointer; }
 <body>
 
 <header class="nav">
-  <h1>Portfolio Analyzer</h1>
+  <div class="brand">
+    <img src="logo.png" alt="" width="28" height="28" onerror="this.style.display='none'">
+    <h1>Portfolio Analyzer</h1>
+  </div>
   <button class="btn-secondary" id="openPrompt" type="button">
     System-Prompt ansehen <span class="badge-count" id="moduleBadge">5 aktiv</span>
   </button>
@@ -204,7 +210,6 @@ button { font-family: inherit; cursor: pointer; }
         <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (mittel)</option>
         <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (klein)</option>
       </select>
-      <p class="hint">Größere Modelle brauchen länger und können in Vercel-Timeouts laufen.</p>
     </section>
 
     <button class="btn-primary" id="analyzeBtn" type="button" disabled>Depot mit Gemini analysieren</button>
@@ -257,7 +262,11 @@ button { font-family: inherit; cursor: pointer; }
   const MODULE_ORDER = ['modul_1', 'modul_2', 'modul_3', 'modul_4', 'modul_5'];
   const $ = (id) => document.getElementById(id);
   // Erkennt Beträge (€/EUR/$, Mio/Mrd) und Stückzahlen (Stück, Anteile, Aktien)
-  const AMOUNT_RE = /(?:(?:€|EUR|\$)\s?\d(?:[\d.,\u00A0]*\d)?(?:\s?(?:Mio|Mrd)\.?)?|\d(?:[\d.,\u00A0]*\d)?(?:\s?(?:Mio|Mrd)\.?)?\s?(?:€|EUR|Euro|\$)|\d(?:[\d.,\u00A0]*\d)?\s?(?:Stück|Stk\.?|Anteile|Anteil|Aktien))(?![\wÄÖÜäöüß])/gi;
+  const AMOUNT_RE = /(?:(?:€|EUR|USD|\$)\s?\d(?:[\d.,\u00A0]*\d)?(?:\s?(?:k|Tsd|Mio|Mrd)\.?)?|[+\-−]?\d(?:[\d.,\u00A0]*\d)?(?:\s?[–-]\s?\d(?:[\d.,\u00A0]*\d)?)?(?:\s?(?:k|Tsd|Mio|Mrd)\.?)?\s?(?:€|EUR|Euro|USD|\$)|\d(?:[\d.,\u00A0]*\d)?\s?(?:Stück|Stk\.?|Anteile|Anteil|Aktien))(?![\wÄÖÜäöüß])/gi;
+  // Tabellenspalten, deren Zahlen absolute Werte sind (Währung steht oft nur in der Kopfzeile, z. B. "Kurswert (EUR)")
+  const MASK_COL_RE = /Kurswert|Marktwert|Positionswert|Depotwert|Gesamtwert|Einstand|Betrag|Stück|Anzahl|Menge|Einnahmen|Gewinn|Verlust|\((?:EUR|USD)\)|\bEUR\b|\bUSD\b|€|\$/i;
+  const colMasked = (head) => MASK_COL_RE.test(head) && !/%/.test(head);
+  const cellMasked = (text) => /\d/.test(text) && !/%/.test(text);
   const MASK = '•••••';
 
   let file = null;
@@ -301,7 +310,45 @@ button { font-family: inherit; cursor: pointer; }
     els.privacy.addEventListener('change', () => { refreshPrompt(); if (markdown) render(markdown); });
 
     /* ---------- Datenschutz: Zahlen verschleiern ---------- */
+    function makeMasked(value) {
+      const span = document.createElement('span');
+      span.className = 'masked';
+      span.textContent = MASK;
+      span.dataset.value = value;
+      span.tabIndex = 0;
+      span.setAttribute('role', 'button');
+      span.title = 'Klicken zum Anzeigen';
+      return span;
+    }
+    function maskTableColumns(root) {
+      root.querySelectorAll('table').forEach((table) => {
+        const cols = Array.from(table.querySelectorAll('thead th')).map((th) => colMasked(th.textContent));
+        if (!cols.some(Boolean)) return;
+        table.querySelectorAll('tbody tr').forEach((tr) => {
+          Array.from(tr.children).forEach((td, i) => {
+            const text = td.textContent.trim();
+            if (cols[i] && cellMasked(text)) { td.textContent = ''; td.appendChild(makeMasked(text)); }
+          });
+        });
+      });
+    }
+    function maskMarkdown(md) {
+      const isSep = (t) => /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(t);
+      const lines = md.split('\n');
+      let cols = null;
+      const out = lines.map((line, i) => {
+        const t = line.trim();
+        if (!t.startsWith('|')) { cols = null; return line; }
+        if (isSep(t)) return line;
+        const cells = t.replace(/^\||\|$/g, '').split('|');
+        if (lines[i + 1] && isSep(lines[i + 1].trim())) { cols = cells.map(colMasked); return line; }
+        if (!cols) return line;
+        return '|' + cells.map((c, j) => (cols[j] && cellMasked(c) ? ' ' + MASK + ' ' : c)).join('|') + '|';
+      });
+      return out.join('\n').replace(AMOUNT_RE, MASK);
+    }
     function maskAmounts(root) {
+      maskTableColumns(root);
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -314,13 +361,7 @@ button { font-family: inherit; cursor: pointer; }
         let last = 0, m;
         while ((m = AMOUNT_RE.exec(text))) {
           frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-          const span = document.createElement('span');
-          span.className = 'masked';
-          span.textContent = MASK;
-          span.dataset.value = m[0];
-          span.tabIndex = 0;
-          span.setAttribute('role', 'button');
-          span.title = 'Klicken zum Anzeigen';
+          const span = makeMasked(m[0]);
           frag.appendChild(span);
           last = m.index + m[0].length;
         }
@@ -479,7 +520,7 @@ button { font-family: inherit; cursor: pointer; }
     /* ---------- Ergebnis-Aktionen ---------- */
     els.copyBtn.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(els.privacy.checked ? markdown.replace(AMOUNT_RE, MASK) : markdown);
+        await navigator.clipboard.writeText(els.privacy.checked ? maskMarkdown(markdown) : markdown);
         els.copyBtn.textContent = 'Kopiert!';
       } catch {
         els.copyBtn.textContent = 'Kopieren fehlgeschlagen';
