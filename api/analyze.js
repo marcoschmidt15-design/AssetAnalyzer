@@ -1,8 +1,8 @@
 // Vercel Serverless Function (ES Module)
 // Hinweis: Lege im Projekt-Root eine package.json mit { "type": "module" } an.
 
-const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon'];
-const DEFAULT_MODEL = 'gemini-4-neon';
+const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen'];
+const DEFAULT_MODEL = 'gemini-3.8-flash';
 const ALLOWED_MIME = ['application/pdf', 'image/png', 'image/jpeg'];
 // Vercel erlaubt ca. 4,5 MB Request-Body; Base64 ist ~33 % größer als die Originaldatei.
 const MAX_BASE64_LENGTH = 4.2 * 1024 * 1024;
