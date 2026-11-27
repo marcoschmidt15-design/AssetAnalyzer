@@ -66,16 +66,13 @@ button { font-family: inherit; cursor: pointer; }
 .masked { background: #E2E8F0; color: var(--muted); border-radius: 4px; padding: 0 6px; cursor: pointer; letter-spacing: .08em; }
 .masked.revealed { background: var(--accent-soft); color: var(--text); letter-spacing: normal; }
 
-/* Modellwahl */
-.seg { display: grid; grid-template-columns: 1fr; gap: 8px; }
-.seg label { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
-.seg label:hover { border-color: #CBD5E1; }
-.seg label:has(input:checked) { border-color: #BFDBFE; background: var(--accent-soft); }
-.seg input { position: absolute; opacity: 0; pointer-events: none; }
-.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.seg b { display: block; font-weight: 500; }
-.seg span { font-size: 12px; color: var(--muted); }
-.seg em.size { font-style: normal; font-weight: 400; font-size: 12px; color: var(--muted); }
+/* Dropdown & Zusatzfeld */
+.select, .extra { width: 100%; font-family: inherit; font-size: 14px; color: var(--text); background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; transition: border-color .15s; }
+.select:hover, .extra:hover { border-color: #CBD5E1; }
+.select { appearance: none; padding-right: 36px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.extra { resize: vertical; min-height: 88px; line-height: 1.5; }
+.extra::placeholder { color: #94A3B8; }
+.hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 
 /* Primärbutton */
 .btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 13px 16px; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background .15s; }
@@ -191,17 +188,23 @@ button { font-family: inherit; cursor: pointer; }
     </section>
 
     <section class="card card-pad">
+      <h2 class="card-title">Zusätzliche Anweisungen <span style="font-weight:400;color:var(--muted)">(Optional)</span></h2>
+      <textarea class="extra" id="extraPrompt" placeholder="z. B. Fokus auf Dividendenwerte, Anlagehorizont 10 Jahre, Risikoprofil moderat …"></textarea>
+    </section>
+
+    <section class="card card-pad">
       <h2 class="card-title">Datenschutz</h2>
       <label class="module"><input type="checkbox" id="privacyToggle"><div><b>Absolute Zahlen verschleiern</b><span>Keine Beträge und Stückzahlen im Ergebnis, Klick zeigt den Wert</span></div></label>
     </section>
 
     <section class="card card-pad">
       <h2 class="card-title">Modell</h2>
-      <div class="seg" role="radiogroup" aria-label="Gemini-Modell">
-        <label><input type="radio" name="model" value="gemini-4-neon"><b>Gemini 4 Neon <em class="size">(groß)</em></b><span>Reasoning, langsamer</span></label>
-        <label><input type="radio" name="model" value="gemini-4-hydrogen"><b>Gemini 4 Hydrogen <em class="size">(mittel)</em></b><span>Weitere Modelloption</span></label>
-        <label><input type="radio" name="model" value="gemini-3.8-flash" checked><b>Gemini 3.8 Flash <em class="size">(klein)</em></b><span>Schnell</span></label>
-      </div>
+      <select class="select" id="modelSelect" aria-label="Gemini-Modell">
+        <option value="gemini-4-neon">Gemini 4 Neon (groß)</option>
+        <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (mittel)</option>
+        <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (klein)</option>
+      </select>
+      <p class="hint">Größere Modelle brauchen länger und können in Vercel-Timeouts laufen.</p>
     </section>
 
     <button class="btn-primary" id="analyzeBtn" type="button" disabled>Depot mit Gemini analysieren</button>
@@ -236,7 +239,7 @@ button { font-family: inherit; cursor: pointer; }
     <button class="btn-secondary" id="closePrompt" type="button">Schließen</button>
   </div>
   <div class="drawer-body">
-    <p>Der Prompt wird automatisch aus dem Basis-Prompt und den gewählten Analyse-Modulen zusammengesetzt. Du kannst den Text hier direkt anpassen. Ändern sich die Module, wird er neu erzeugt.</p>
+    <p>Der Prompt wird automatisch aus dem Basis-Prompt, den gewählten Analyse-Modulen und deinen zusätzlichen Anweisungen zusammengesetzt. Du kannst den Text hier direkt anpassen. Ändern sich die Module, wird er neu erzeugt.</p>
     <textarea id="promptArea" spellcheck="false"></textarea>
   </div>
   <div class="drawer-foot">
@@ -270,7 +273,7 @@ button { font-family: inherit; cursor: pointer; }
       output: $('output'), resultActions: $('resultActions'),
       copyBtn: $('copyBtn'), printBtn: $('printBtn'),
       drawer: $('drawer'), backdrop: $('backdrop'), promptArea: $('promptArea'), promptMeta: $('promptMeta'),
-      badge: $('moduleBadge'), privacy: $('privacyToggle')
+      badge: $('moduleBadge'), privacy: $('privacyToggle'), extra: $('extraPrompt'), model: $('modelSelect')
     };
     const checkboxes = Array.from(document.querySelectorAll('input[data-module]'));
 
@@ -278,6 +281,8 @@ button { font-family: inherit; cursor: pointer; }
     function buildPrompt() {
       const active = MODULE_ORDER.filter((key) => checkboxes.find((c) => c.dataset.module === key).checked);
       const parts = [PROMPT_CONFIG.base].concat(active.map((k) => PROMPT_CONFIG.modules[k]));
+      const extra = els.extra.value.trim();
+      if (extra) parts.push('[ZUSÄTZLICHE ANWEISUNGEN DES NUTZERS]\n' + extra);
       if (els.privacy.checked) parts.push(PROMPT_CONFIG.privacy);
       return parts.join('\n\n');
     }
@@ -292,6 +297,7 @@ button { font-family: inherit; cursor: pointer; }
       updateAnalyzeState();
     }
     checkboxes.forEach((c) => c.addEventListener('change', refreshPrompt));
+    els.extra.addEventListener('input', refreshPrompt);
     els.privacy.addEventListener('change', () => { refreshPrompt(); if (markdown) render(markdown); });
 
     /* ---------- Datenschutz: Zahlen verschleiern ---------- */
@@ -455,7 +461,7 @@ button { font-family: inherit; cursor: pointer; }
         const res = await fetch('/api/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileBase64, mimeType: file.type, systemPrompt, model: document.querySelector('input[name="model"]:checked').value })
+          body: JSON.stringify({ fileBase64, mimeType: file.type, systemPrompt, model: els.model.value })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' bei der Analyse.');
