@@ -1,11 +1,13 @@
 // Vercel Serverless Function (ES Module)
 // Hinweis: Lege im Projekt-Root eine package.json mit { "type": "module" } an.
 
-const MODEL = 'gemini-3.8-flash';
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon'];
+const DEFAULT_MODEL = 'gemini-4-neon';
 const ALLOWED_MIME = ['application/pdf', 'image/png', 'image/jpeg'];
 // Vercel erlaubt ca. 4,5 MB Request-Body; Base64 ist ~33 % größer als die Originaldatei.
 const MAX_BASE64_LENGTH = 4.2 * 1024 * 1024;
+
+export const maxDuration = 60;
 
 export const config = {
   maxDuration: 60,
@@ -31,8 +33,12 @@ export default async function handler(req, res) {
     }
   }
 
-  const { fileBase64, mimeType, systemPrompt } = body || {};
+  const { fileBase64, mimeType, systemPrompt, model } = body || {};
+  const selectedModel = model || DEFAULT_MODEL;
 
+  if (!ALLOWED_MODELS.includes(selectedModel)) {
+    return res.status(400).json({ error: 'Unbekanntes Modell. Erlaubt: ' + ALLOWED_MODELS.join(', ') + '.' });
+  }
   if (!fileBase64 || typeof fileBase64 !== 'string') {
     return res.status(400).json({ error: 'Es wurde keine Datei übermittelt.' });
   }
@@ -61,7 +67,8 @@ export default async function handler(req, res) {
   };
 
   try {
-    const response = await fetch(GEMINI_URL, {
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
+    const response = await fetch(geminiUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
