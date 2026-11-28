@@ -594,23 +594,63 @@ button { font-family: inherit; cursor: pointer; }
         els.fundBody.appendChild(tr);
       });
     }
-    async function runFundamentals(statusFn) {
-      if (!file) throw new Error('Bitte lade zuerst ein Dokument hoch.');
-      statusFn('Lese ISINs aus PDF …');
-      const isins = await extractIsins(file);
-      statusFn('Lade Fundamentaldaten für ' + isins.length + ' Werte …');
+    async function postFund(body) {
       let res;
       try {
-        res = await fetch('/api/fundamentals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isins }) });
+        res = await fetch('/api/fundamentals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       } catch {
         throw new Error('Netzwerkfehler beim Abruf der Fundamentaldaten.');
       }
       const data = await res.json().catch(() => ({}));
+      if (res.status === 404 && !data.error) throw new Error('Fehler 404: Der Endpoint /api/fundamentals wurde nicht gefunden. Liegt die Datei als api/fundamentals.js im Projekt-Root und wurde neu deployt?');
       if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' beim Laden der Fundamentaldaten.');
-      fundamentals = { fetchedAt: data.fetchedAt, file: fileKey(file), data: data.data };
+      return data;
+    }
+    const chunkArray = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
+
+    async function runFundamentals(statusFn) {
+      if (!file) throw new Error('Bitte lade zuerst ein Dokument hoch.');
+      statusFn('Lese ISINs aus PDF …');
+      const isins = await extractIsins(file);
+
+      // Schritt 1: ISINs in Yahoo-Symbole auflösen (liefert auch ETF oder Aktie)
+      statusFn('Ordne ' + isins.length + ' ISINs zu …');
+      const resolved = [];
+      for (const part of chunkArray(isins, 40)) resolved.push(...(await postFund({ mode: 'resolve', isins: part })).data);
+
+      // Schritt 2: getrennte Anfragen für ETFs und Aktien
+      const isEtf = (r) => r.quoteType === 'ETF' || r.quoteType === 'MUTUALFUND';
+      const found = resolved.filter((r) => r.status === 'ok');
+      const results = new Map(resolved.filter((r) => r.status !== 'ok').map((r) => [r.isin, r]));
+      let fetchedAt = new Date().toISOString();
+      let rateLimited = false;
+      let lastError = '';
+      const groups = [['ETF', found.filter(isEtf)], ['Aktien', found.filter((r) => !isEtf(r))]];
+
+      for (const [label, list] of groups) {
+        const parts = chunkArray(list, 30);
+        for (let i = 0; i < parts.length; i++) {
+          if (rateLimited) { parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: 'Yahoo-Rate-Limit' })); continue; }
+          statusFn('Lade ' + label + '-Daten für ' + list.length + ' Werte' + (parts.length > 1 ? ' (Teil ' + (i + 1) + '/' + parts.length + ')' : '') + ' …');
+          try {
+            const data = await postFund({ mode: 'details', items: parts[i].map(({ isin, symbol, name, quoteType }) => ({ isin, symbol, name, quoteType })) });
+            fetchedAt = data.fetchedAt || fetchedAt;
+            data.data.forEach((d) => results.set(d.isin, d));
+          } catch (err) {
+            lastError = err.message;
+            const limited = /Rate-Limit/i.test(err.message);
+            if (limited) rateLimited = true;
+            parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: limited ? 'Yahoo-Rate-Limit' : 'Abruf fehlgeschlagen' }));
+          }
+        }
+      }
+
+      const data = isins.map((i) => results.get(i) || { isin: i, status: 'error', error: 'keine Antwort' });
+      if (!data.some((d) => d.status === 'ok')) throw new Error(lastError || 'Es konnten keine Fundamentaldaten geladen werden.');
+      fundamentals = { fetchedAt, file: fileKey(file), data };
       saveFundamentals(fundamentals);
       renderFundamentals();
-      const limited = data.data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
+      const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
       if (limited) showError(limited + ' Werte konnten wegen des Yahoo-Rate-Limits nicht geladen werden. Bitte versuche es später erneut.');
     }
     function setFundBusy(on, text) {
