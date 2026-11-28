@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
 <style>
 :root {
@@ -34,7 +35,7 @@ button { font-family: inherit; cursor: pointer; }
 /* Layout */
 .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; max-width: 1480px; margin: 0 auto; padding: 24px 32px 48px; align-items: start; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
-.sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 100px; }
+.sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 100px; max-height: calc(100vh - 116px); overflow-y: auto; padding: 2px; scrollbar-width: thin; }
 .card-pad { padding: 20px; }
 .card-title { font-size: 13px; font-weight: 600; margin: 0 0 12px; }
 
@@ -68,6 +69,21 @@ button { font-family: inherit; cursor: pointer; }
 /* Datenschutz: verschleierte Zahlen */
 .masked { background: #E2E8F0; color: var(--muted); border-radius: 4px; padding: 0 6px; cursor: pointer; letter-spacing: .08em; }
 .masked.revealed { background: var(--accent-soft); color: var(--text); letter-spacing: normal; }
+
+/* Fundamentaldaten */
+.fund-btn { width: 100%; justify-content: center; margin-top: 12px; }
+.fund-btn:disabled { opacity: .5; cursor: not-allowed; }
+.fund-btn .spinner { border-color: #CBD5E1; border-top-color: var(--accent); }
+.fund-box { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; overflow: hidden; }
+.fund-box summary { cursor: pointer; padding: 10px 12px; font-weight: 500; font-size: 13px; }
+.fund-scroll { overflow-x: auto; border-top: 1px solid var(--border); scrollbar-width: thin; }
+.fund-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; }
+.fund-table th { text-align: left; font-weight: 600; background: #F1F5F9; padding: 8px 10px; white-space: nowrap; }
+.fund-table td { padding: 8px 10px; border-top: 1px solid var(--border); white-space: nowrap; vertical-align: top; }
+.fund-table .num { text-align: right; }
+.fund-name { font-weight: 500; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.fund-sub { color: var(--muted); font-size: 11px; }
+.fund-foot { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 
 /* Dropdown & Zusatzfeld */
 .select, .extra { width: 100%; font-family: inherit; font-size: 14px; color: var(--text); background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; transition: border-color .15s; }
@@ -111,9 +127,13 @@ button { font-family: inherit; cursor: pointer; }
 .md blockquote { margin: 0 0 16px; padding: 4px 16px; border-left: 3px solid var(--border); color: var(--muted); }
 .md code { background: #F1F5F9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
 .table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--border); border-radius: 10px; }
-.md table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.md th { text-align: left; font-weight: 600; background: #F1F5F9; padding: 10px 14px; white-space: nowrap; border-bottom: 1px solid var(--border); }
-.md td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; min-width: 90px; }
+.md table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 13px; }
+.md th { text-align: left; font-weight: 600; background: #F1F5F9; padding: 12px 18px; min-width: 150px; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.md td { padding: 12px 18px; border-bottom: 1px solid var(--border); vertical-align: top; min-width: 150px; max-width: 380px; }
+.md th:first-child, .md td:first-child { min-width: 190px; }
+.table-wrap { scrollbar-width: thin; }
+.table-wrap::-webkit-scrollbar { height: 10px; }
+.table-wrap::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
 .md tr:last-child td { border-bottom: none; }
 .md tbody tr:nth-child(even) td { background: var(--zebra); }
 .rating { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -136,7 +156,7 @@ button { font-family: inherit; cursor: pointer; }
 
 @media (max-width: 1000px) {
   .layout { grid-template-columns: 1fr; padding: 16px; }
-  .sidebar { position: static; }
+  .sidebar { position: static; max-height: none; overflow: visible; }
   .nav { padding: 0 16px; }
   .md { padding: 20px; }
 }
@@ -182,10 +202,22 @@ button { font-family: inherit; cursor: pointer; }
         </div>
         <button class="btn-link" id="removeFile" type="button">Entfernen</button>
       </div>
+      <button class="btn-secondary fund-btn" id="fundBtn" type="button" disabled>🔍 Fundamentaldaten laden</button>
+      <details class="fund-box hidden" id="fundBox" open>
+        <summary id="fundSummary">Fundamentaldaten</summary>
+        <div class="fund-scroll">
+          <table class="fund-table">
+            <thead><tr><th>Wert</th><th class="num">Kurs</th><th class="num">KGV</th><th class="num">KGV erw.</th><th class="num">Div.-Rendite</th></tr></thead>
+            <tbody id="fundBody"></tbody>
+          </table>
+        </div>
+        <div class="fund-foot"><span id="fundStamp"></span><button class="btn-link" id="fundReset" type="button">Zurücksetzen</button></div>
+      </details>
     </section>
 
     <section class="card card-pad">
       <h2 class="card-title">Analyse-Module</h2>
+      <label class="module"><input type="checkbox" id="fundToggle" checked><div><b>Fundamental-Analyse</b><span>Echte Kennzahlen (Yahoo Finance) zu den ISINs im PDF, ohne Gemini</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_1" checked><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Buy / Strong Buy / Hold / Sell</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_2" checked><div><b>Dividendenrendite &amp; Ausschüttungs-Check</b><span>Rendite, Wachstum, Payout Ratio</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_3" checked><div><b>Asset Allocation</b><span>Über-/Unterbewertung &amp; Klumpenrisiken</span></div></label>
@@ -272,6 +304,52 @@ button { font-family: inherit; cursor: pointer; }
   let file = null;
   let markdown = '';
   let loadingTimer = null;
+  let loading = false;
+
+  /* ---------- Fundamentaldaten: Zustand & PDF-Auslese ---------- */
+  const FUND_KEY = 'tr_fundamentals_data';
+  const NO_TEXT_MSG = 'Fehler: Das hochgeladene Dokument enthält keinen auslesbaren Text (vermutlich ein Scan oder Bild). Für die Fundamental-Analyse wird ein originaler, textbasierter PDF-Auszug (z. B. von Trade Republic) benötigt.';
+  const ISIN_RE = /\b[A-Z]{2}[A-Z0-9]{9}[0-9]\b/g;
+  const fileKey = (f) => f.name + '|' + f.size + '|' + f.lastModified;
+  function loadFundamentals() {
+    try { const v = JSON.parse(localStorage.getItem(FUND_KEY)); return v && Array.isArray(v.data) ? v : null; } catch { return null; }
+  }
+  function saveFundamentals(v) {
+    try { if (v) localStorage.setItem(FUND_KEY, JSON.stringify(v)); else localStorage.removeItem(FUND_KEY); } catch { /* Speicher nicht verfügbar */ }
+  }
+  let fundamentals = loadFundamentals();
+
+  // Prüfsumme (Luhn) filtert Zufallstreffer wie lange Großbuchstaben-Wörter heraus
+  function isValidIsin(isin) {
+    let digits = '';
+    for (const ch of isin) digits += /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55);
+    let sum = 0, dbl = false;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let d = Number(digits[i]);
+      if (dbl) { d *= 2; if (d > 9) d -= 9; }
+      sum += d; dbl = !dbl;
+    }
+    return sum % 10 === 0;
+  }
+  async function extractIsins(f) {
+    if (f.type !== 'application/pdf') throw new Error(NO_TEXT_MSG);
+    if (!window.pdfjsLib) throw new Error('pdf.js konnte nicht geladen werden. Bitte lade die Seite neu.');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    let text = '';
+    try {
+      const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const content = await (await pdf.getPage(i)).getTextContent();
+        text += content.items.map((it) => it.str).join(' ') + '\n';
+      }
+    } catch (e) {
+      throw new Error('Das PDF konnte nicht gelesen werden: ' + (e.message || e));
+    }
+    if (text.replace(/\s/g, '').length < 50) throw new Error(NO_TEXT_MSG);
+    const isins = Array.from(new Set((text.match(ISIN_RE) || []).filter(isValidIsin)));
+    if (isins.length === 0) throw new Error('Im Dokument wurden keine ISINs gefunden. Bitte verwende einen originalen Depotauszug mit ISIN-Angaben.');
+    return isins;
+  }
 
   function init() {
     const els = {
@@ -282,7 +360,9 @@ button { font-family: inherit; cursor: pointer; }
       output: $('output'), resultActions: $('resultActions'),
       copyBtn: $('copyBtn'), printBtn: $('printBtn'),
       drawer: $('drawer'), backdrop: $('backdrop'), promptArea: $('promptArea'), promptMeta: $('promptMeta'),
-      badge: $('moduleBadge'), privacy: $('privacyToggle'), extra: $('extraPrompt'), model: $('modelSelect')
+      badge: $('moduleBadge'),
+      fundBtn: $('fundBtn'), fundToggle: $('fundToggle'), fundBox: $('fundBox'), fundSummary: $('fundSummary'),
+      fundBody: $('fundBody'), fundStamp: $('fundStamp'), fundReset: $('fundReset'), privacy: $('privacyToggle'), extra: $('extraPrompt'), model: $('modelSelect')
     };
     const checkboxes = Array.from(document.querySelectorAll('input[data-module]'));
 
@@ -407,13 +487,17 @@ button { font-family: inherit; cursor: pointer; }
     function clearError() { els.errorBox.classList.add('hidden'); }
     function updateAnalyzeState() {
       const anyModule = checkboxes.some((c) => c.checked);
-      els.analyzeBtn.disabled = !(file && anyModule);
+      els.analyzeBtn.disabled = loading || !(file && (anyModule || els.fundToggle.checked));
+      els.fundBtn.disabled = loading || !file;
+      if (!loading) els.analyzeBtn.textContent = anyModule ? 'Depot mit Gemini analysieren' : 'Fundamentaldaten laden';
     }
+    els.fundToggle.addEventListener('change', updateAnalyzeState);
     function setFile(f) {
       clearError();
       if (!f) return;
       if (!ALLOWED.includes(f.type)) { showError('Dateityp nicht unterstützt. Bitte lade ein PDF, PNG oder JPG hoch.'); return; }
       if (f.size > MAX_BYTES) { showError('Die Datei ist zu groß (' + formatSize(f.size) + '). Maximal 3 MB sind erlaubt.'); return; }
+      if (fundamentals && fundamentals.file !== fileKey(f)) { fundamentals = null; saveFundamentals(null); renderFundamentals(); }
       file = f;
       els.fileName.textContent = f.name;
       els.fileSize.textContent = formatSize(f.size);
@@ -445,24 +529,105 @@ button { font-family: inherit; cursor: pointer; }
         reader.readAsDataURL(f);
       });
     }
-    function setLoading(on) {
-      els.analyzeBtn.disabled = on || !file;
-      els.analyzeBtn.innerHTML = on
-        ? '<span class="spinner"></span><span id="btnStatus">Datei wird vorbereitet …</span>'
-        : 'Depot mit Gemini analysieren';
-      els.loadingState.classList.toggle('hidden', !on);
-      if (on) { els.emptyState.classList.add('hidden'); els.output.classList.add('hidden'); els.resultActions.classList.add('hidden'); }
+    function setStatus(t) {
+      const s = $('btnStatus'); if (s) s.textContent = t;
+      els.loadingText.textContent = t;
+    }
+    function setLoading(on, opts = {}) {
+      const overlay = opts.overlay !== false;
+      loading = on;
       clearInterval(loadingTimer);
       if (on) {
-        const steps = ['Datei wird vorbereitet …', 'Gemini liest das Dokument …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
-        let i = 0;
-        loadingTimer = setInterval(() => {
-          i = Math.min(i + 1, steps.length - 1);
-          const s = $('btnStatus'); if (s) s.textContent = steps[i];
-          els.loadingText.textContent = steps[i];
-        }, 4000);
+        els.analyzeBtn.innerHTML = '<span class="spinner"></span><span id="btnStatus"></span>';
+        setStatus(opts.text || 'Datei wird vorbereitet …');
+        if (overlay) {
+          els.loadingState.classList.remove('hidden');
+          els.emptyState.classList.add('hidden'); els.output.classList.add('hidden'); els.resultActions.classList.add('hidden');
+          const steps = ['Datei wird vorbereitet …', 'Gemini liest das Dokument …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
+          let i = 0;
+          loadingTimer = setInterval(() => { i = Math.min(i + 1, steps.length - 1); setStatus(steps[i]); }, 4000);
+        }
+      } else {
+        els.loadingState.classList.add('hidden');
       }
+      updateAnalyzeState();
     }
+    function restoreView() {
+      const hasResult = Boolean(markdown);
+      els.output.classList.toggle('hidden', !hasResult);
+      els.resultActions.classList.toggle('hidden', !hasResult);
+      els.emptyState.classList.toggle('hidden', hasResult);
+    }
+
+    /* ---------- Fundamentaldaten ---------- */
+    function fmtNum(v, d = 2) {
+      return typeof v === 'number' ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+    }
+    function renderFundamentals() {
+      const f = fundamentals;
+      els.fundBox.classList.toggle('hidden', !f);
+      if (!f) return;
+      const ok = f.data.filter((d) => d.status === 'ok').length;
+      els.fundSummary.textContent = 'Fundamentaldaten: ' + ok + ' von ' + f.data.length + ' Werten geladen';
+      const date = new Date(f.fetchedAt);
+      els.fundStamp.textContent = 'Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
+      els.fundBody.textContent = '';
+      f.data.forEach((d) => {
+        const tr = document.createElement('tr');
+        const isOk = d.status === 'ok';
+        const first = document.createElement('td');
+        const name = document.createElement('div');
+        name.className = 'fund-name';
+        name.textContent = isOk ? (d.name || d.symbol || d.isin) : d.isin;
+        name.title = name.textContent;
+        const sub = document.createElement('div');
+        sub.className = 'fund-sub';
+        sub.textContent = isOk
+          ? [d.symbol, d.quoteType === 'ETF' ? 'ETF' : null, d.isin].filter(Boolean).join(' · ')
+          : (d.status === 'not_found' ? 'nicht gefunden' : 'Fehler: ' + (d.error || 'unbekannt'));
+        first.append(name, sub);
+        tr.appendChild(first);
+        const values = isOk
+          ? [typeof d.currentPrice === 'number' ? fmtNum(d.currentPrice) + ' ' + (d.currency || '') : '–', fmtNum(d.trailingPE, 1), fmtNum(d.forwardPE, 1), typeof d.dividendYield === 'number' ? fmtNum(d.dividendYield) + ' %' : '–']
+          : ['–', '–', '–', '–'];
+        values.forEach((v) => { const td = document.createElement('td'); td.className = 'num'; td.textContent = v; tr.appendChild(td); });
+        els.fundBody.appendChild(tr);
+      });
+    }
+    async function runFundamentals(statusFn) {
+      if (!file) throw new Error('Bitte lade zuerst ein Dokument hoch.');
+      statusFn('Lese ISINs aus PDF …');
+      const isins = await extractIsins(file);
+      statusFn('Lade Fundamentaldaten für ' + isins.length + ' Werte …');
+      let res;
+      try {
+        res = await fetch('/api/fundamentals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isins }) });
+      } catch {
+        throw new Error('Netzwerkfehler beim Abruf der Fundamentaldaten.');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' beim Laden der Fundamentaldaten.');
+      fundamentals = { fetchedAt: data.fetchedAt, file: fileKey(file), data: data.data };
+      saveFundamentals(fundamentals);
+      renderFundamentals();
+      const limited = data.data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
+      if (limited) showError(limited + ' Werte konnten wegen des Yahoo-Rate-Limits nicht geladen werden. Bitte versuche es später erneut.');
+    }
+    function setFundBusy(on, text) {
+      loading = on;
+      els.fundBtn.innerHTML = on ? '<span class="spinner"></span><span>' + text + '</span>' : '🔍 Fundamentaldaten laden';
+      updateAnalyzeState();
+    }
+    els.fundBtn.addEventListener('click', async () => {
+      if (!file) return;
+      clearError();
+      setFundBusy(true, 'Lese ISINs aus PDF …');
+      try { await runFundamentals((t) => setFundBusy(true, t)); }
+      catch (err) { showError(err.message || 'Fundamentaldaten konnten nicht geladen werden.'); }
+      finally { setFundBusy(false); }
+    });
+    els.fundReset.addEventListener('click', () => { fundamentals = null; saveFundamentals(null); renderFundamentals(); });
+
     function decorateTables(root) {
       root.querySelectorAll('table').forEach((table) => {
         const wrap = document.createElement('div');
@@ -494,15 +659,30 @@ button { font-family: inherit; cursor: pointer; }
     els.analyzeBtn.addEventListener('click', async () => {
       if (!file) return;
       clearError();
+      const geminiActive = checkboxes.some((c) => c.checked);
       const systemPrompt = els.promptArea.value.trim();
-      if (!systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
-      setLoading(true);
+      if (geminiActive && !systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
+
+      // Schritt 1: Fundamental-Analyse (ohne Gemini)
+      if (els.fundToggle.checked) {
+        setLoading(true, { text: 'Lese ISINs aus PDF …', overlay: false });
+        try { await runFundamentals(setStatus); }
+        catch (err) { showError(err.message || 'Fundamentaldaten konnten nicht geladen werden.'); }
+        if (!geminiActive) { setLoading(false); return; }
+      }
+      if (!geminiActive) return;
+
+      // Schritt 2: Gemini-Analyse, ggf. mit gespeicherten Fundamentaldaten als verifiziertem Kontext
+      setLoading(true, { text: 'Datei wird vorbereitet …' });
       try {
         const fileBase64 = await toBase64(file);
         const res = await fetch('/api/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fileBase64, mimeType: file.type, systemPrompt, model: els.model.value })
+          body: JSON.stringify({
+            fileBase64, mimeType: file.type, systemPrompt, model: els.model.value,
+            fundamentalsData: fundamentals ? { fetchedAt: fundamentals.fetchedAt, data: fundamentals.data } : undefined
+          })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' bei der Analyse.');
@@ -511,8 +691,7 @@ button { font-family: inherit; cursor: pointer; }
         render(markdown);
       } catch (err) {
         setLoading(false);
-        els.emptyState.classList.toggle('hidden', !els.output.classList.contains('hidden'));
-        if (els.output.classList.contains('hidden')) els.emptyState.classList.remove('hidden');
+        restoreView();
         showError(err.message || 'Unbekannter Fehler.');
       }
     });
@@ -529,6 +708,7 @@ button { font-family: inherit; cursor: pointer; }
     });
     els.printBtn.addEventListener('click', () => window.print());
 
+    renderFundamentals();
     refreshPrompt();
   }
 
