@@ -133,45 +133,84 @@ async function fetchQuoteFallback(symbol) {
   };
 }
 
-async function fetchOne(isin) {
-  const base = {
-    isin,
-    status: 'ok',
-    symbol: null,
-    name: null,
-    quoteType: null,
-    currency: null,
-    currentPrice: null,
-    trailingPE: null,
-    forwardPE: null,
-    dividendYield: null,
-    trailingAnnualDividendRate: null,
-    marketCap: null,
-    fiftyTwoWeekHigh: null,
-    fiftyTwoWeekLow: null,
-    targetMeanPrice: null,
-    recommendationKey: null,
-  };
+const emptyResult = (isin) => ({
+  isin,
+  status: 'ok',
+  symbol: null,
+  name: null,
+  quoteType: null,
+  currency: null,
+  currentPrice: null,
+  trailingPE: null,
+  forwardPE: null,
+  dividendYield: null,
+  trailingAnnualDividendRate: null,
+  marketCap: null,
+  fiftyTwoWeekHigh: null,
+  fiftyTwoWeekLow: null,
+  targetMeanPrice: null,
+  recommendationKey: null,
+});
 
-  const resolved = await resolveSymbol(isin);
-  if (!resolved) return { ...base, status: 'not_found' };
-
+// Details zu einem bereits aufgelösten Symbol (ohne erneute Suche)
+async function fetchDetailsFor(item) {
   let details;
   try {
-    details = await fetchSummary(resolved.symbol);
+    details = await fetchSummary(item.symbol);
   } catch (err) {
     if (err.status === 429) throw err;
-    details = await fetchQuoteFallback(resolved.symbol);
+    details = await fetchQuoteFallback(item.symbol);
   }
-
   return {
-    ...base,
-    symbol: resolved.symbol,
+    ...emptyResult(item.isin),
+    symbol: item.symbol,
     ...details,
-    name: details.name || resolved.name,
-    quoteType: details.quoteType || resolved.quoteType,
+    name: details.name || item.name || null,
+    quoteType: details.quoteType || item.quoteType || null,
   };
 }
+
+// Nur Schritt A: ISIN -> Symbol, Name, Typ (EQUITY / ETF / ...)
+async function resolveOne(isin) {
+  const r = await resolveSymbol(isin);
+  return r ? { isin, status: 'ok', ...r } : { isin, status: 'not_found' };
+}
+
+// Beide Schritte (Kompatibilitätsmodus)
+async function fetchOne(isin) {
+  const r = await resolveSymbol(isin);
+  if (!r) return { ...emptyResult(isin), status: 'not_found' };
+  return fetchDetailsFor({ isin, ...r });
+}
+
+// Verarbeitet eine Liste in kleinen parallelen Gruppen; einzelne Fehler brechen nichts ab
+async function runChunked(list, worker, idOf) {
+  const results = [];
+  let rateLimited = false;
+  for (let i = 0; i < list.length; i += CHUNK_SIZE) {
+    const chunk = list.slice(i, i + CHUNK_SIZE);
+    const settled = await Promise.allSettled(chunk.map(worker));
+    settled.forEach((s, idx) => {
+      if (s.status === 'fulfilled') {
+        results.push(s.value);
+      } else {
+        const limited = s.reason?.status === 429;
+        if (limited) rateLimited = true;
+        results.push({
+          isin: idOf(chunk[idx]),
+          status: 'error',
+          error: limited ? 'Yahoo-Rate-Limit' : s.reason?.message || 'Unbekannter Fehler',
+        });
+      }
+    });
+  }
+  return { results, rateLimited };
+}
+
+const cleanIsins = (input) =>
+  [...new Set(input.map((i) => String(i).trim().toUpperCase()))].filter((i) => ISIN_RE.test(i));
+
+const SYMBOL_RE = /^[A-Za-z0-9.\-=^]{1,24}$/;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -188,39 +227,42 @@ export default async function handler(req, res) {
     }
   }
 
-  const input = Array.isArray(body?.isins) ? body.isins : null;
-  if (!input || input.length === 0) {
-    return res.status(400).json({ error: 'Es wurden keine ISINs übermittelt.' });
-  }
-  const isins = [...new Set(input.map((i) => String(i).trim().toUpperCase()))].filter((i) => ISIN_RE.test(i));
-  if (isins.length === 0) {
-    return res.status(400).json({ error: 'Keine gültigen ISINs im Request.' });
-  }
-  if (isins.length > MAX_ISINS) {
-    return res.status(400).json({ error: `Zu viele ISINs (maximal ${MAX_ISINS} pro Anfrage).` });
+  // mode "resolve": { isins } -> Symbol, Name, quoteType je ISIN
+  // mode "details": { items: [{ isin, symbol, name, quoteType }] } -> Kennzahlen (z. B. nur ETFs oder nur Aktien)
+  // ohne mode:      { isins } -> beides in einem Schritt
+  const mode = body?.mode === 'resolve' || body?.mode === 'details' ? body.mode : 'full';
+
+  let list;
+  let worker;
+  let idOf = (x) => x;
+
+  if (mode === 'details') {
+    const items = Array.isArray(body?.items) ? body.items : null;
+    if (!items || items.length === 0) return res.status(400).json({ error: 'Es wurden keine Werte übermittelt.' });
+    list = items
+      .map((it) => ({
+        isin: String(it?.isin || '').trim().toUpperCase(),
+        symbol: String(it?.symbol || '').trim(),
+        name: typeof it?.name === 'string' ? it.name.slice(0, 120) : null,
+        quoteType: typeof it?.quoteType === 'string' ? it.quoteType.slice(0, 20) : null,
+      }))
+      .filter((it) => ISIN_RE.test(it.isin) && SYMBOL_RE.test(it.symbol));
+    if (list.length === 0) return res.status(400).json({ error: 'Keine gültigen Werte im Request.' });
+    worker = fetchDetailsFor;
+    idOf = (it) => it.isin;
+  } else {
+    const input = Array.isArray(body?.isins) ? body.isins : null;
+    if (!input || input.length === 0) return res.status(400).json({ error: 'Es wurden keine ISINs übermittelt.' });
+    list = cleanIsins(input);
+    if (list.length === 0) return res.status(400).json({ error: 'Keine gültigen ISINs im Request.' });
+    worker = mode === 'resolve' ? resolveOne : fetchOne;
   }
 
-  const results = [];
-  let rateLimited = false;
-
-  for (let i = 0; i < isins.length; i += CHUNK_SIZE) {
-    const chunk = isins.slice(i, i + CHUNK_SIZE);
-    const settled = await Promise.allSettled(chunk.map(fetchOne));
-    settled.forEach((s, idx) => {
-      if (s.status === 'fulfilled') {
-        results.push(s.value);
-      } else {
-        const limited = s.reason?.status === 429;
-        if (limited) rateLimited = true;
-        results.push({
-          isin: chunk[idx],
-          status: 'error',
-          error: limited ? 'Yahoo-Rate-Limit' : s.reason?.message || 'Unbekannter Fehler',
-        });
-      }
-    });
+  if (list.length > MAX_ISINS) {
+    return res.status(400).json({ error: `Zu viele Werte in einer Anfrage (maximal ${MAX_ISINS}).` });
   }
 
+  const { results, rateLimited } = await runChunked(list, worker, idOf);
   const okCount = results.filter((r) => r.status === 'ok').length;
 
   if (okCount === 0 && rateLimited) {
@@ -228,7 +270,7 @@ export default async function handler(req, res) {
       error: 'Yahoo Finance hat das Rate-Limit erreicht. Bitte warte einige Minuten und versuche es erneut.',
     });
   }
-  if (okCount === 0 && results.every((r) => r.status === 'error')) {
+  if (results.every((r) => r.status === 'error')) {
     return res.status(502).json({
       error: `Yahoo Finance konnte nicht abgefragt werden (${results[0]?.error || 'unbekannter Fehler'}). Bitte versuche es später erneut.`,
     });
@@ -236,7 +278,8 @@ export default async function handler(req, res) {
 
   return res.status(200).json({
     fetchedAt: new Date().toISOString(),
-    requested: isins.length,
+    mode,
+    requested: list.length,
     found: okCount,
     data: results,
   });
