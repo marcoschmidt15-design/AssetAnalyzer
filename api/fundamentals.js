@@ -11,7 +11,7 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const MAX_ISINS = 60;
-const SUPPORTED_TYPES = ['EQUITY', 'ETF']; // nur Aktien und ETFs
+const SUPPORTED_TYPES = ['EQUITY', 'ETF', 'MUTUALFUND']; // Aktien, ETFs und Fonds
 const CHUNK_SIZE = 5; // parallele Abfragen pro Runde, schont das Yahoo-Rate-Limit
 
 // Session (Cookie + Crumb) bleibt bei warmen Instanzen erhalten
