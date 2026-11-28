@@ -731,7 +731,7 @@ button { font-family: inherit; cursor: pointer; }
       const [div, unit] = v >= 1e12 ? [1e12, 'Bio.'] : v >= 1e9 ? [1e9, 'Mrd.'] : [1e6, 'Mio.'];
       return fmtNum(v / div) + ' ' + unit + (cur ? ' ' + cur : '');
     }
-    const TYPE_LABEL = { EQUITY: 'Aktie', ETF: 'ETF' };
+    const TYPE_LABEL = { EQUITY: 'Aktie', ETF: 'ETF', MUTUALFUND: 'Fonds' };
     const REC_LABEL = { strong_buy: 'Strong Buy', buy: 'Buy', hold: 'Hold', underperform: 'Sell', sell: 'Sell' };
     const REC_RANK = { strong_buy: 1, buy: 2, hold: 3, underperform: 4, sell: 5 };
     const okd = (d) => d.status === 'ok';
@@ -739,6 +739,10 @@ button { font-family: inherit; cursor: pointer; }
     const withCur = (v, d) => (typeof v === 'number' ? fmtNum(v) + (d.currency ? ' ' + d.currency : '') : '–');
     const nameOf = (d) => (okd(d) ? (d.name || d.symbol || d.isin) : d.isin);
     const subOf = (d) => (okd(d) ? [d.symbol, d.isin].filter(Boolean).join(' · ') : (d.status === 'not_found' ? 'nicht gefunden' : 'Fehler: ' + (d.error || 'unbekannt')));
+    const EMPTY_KEYS = ['currentPrice', 'trailingPE', 'forwardPE', 'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow', 'targetMeanPrice', 'recommendationKey'];
+    const isEmptyOk = (d) => okd(d) && EMPTY_KEYS.every((k) => d[k] === null || d[k] === undefined);
+    // Zeilen ohne Treffer (nicht gefunden oder ohne Kennzahlen) werden nicht angezeigt
+    const visibleFund = () => fundamentals.data.filter((d) => d.status !== 'not_found' && !isEmptyOk(d));
     // Reihenfolge der Spalten; sort = Sortierwert, text = Anzeige/Export
     const FUND_COLS = [
       { key: 'name', label: 'Wertpapier', sort: (d) => String(nameOf(d)).toLowerCase(), text: nameOf },
@@ -756,7 +760,7 @@ button { font-family: inherit; cursor: pointer; }
     const fundSort = { key: 'name', dir: 1 }; // Standard: nach Wertpapier
     function sortedFund() {
       const col = FUND_COLS.find((c) => c.key === fundSort.key) || FUND_COLS[0];
-      return fundamentals.data.slice().sort((a, b) => {
+      return visibleFund().sort((a, b) => {
         const va = col.sort(a), vb = col.sort(b);
         if (va === null && vb === null) return nameOf(a).localeCompare(nameOf(b), 'de');
         if (va === null) return 1;   // leere Werte immer ans Ende
@@ -798,8 +802,9 @@ button { font-family: inherit; cursor: pointer; }
       els.fundBody.textContent = '';
       if (!f) return;
       renderFundHead();
-      const ok = f.data.filter(okd).length;
-      els.fundSummary.textContent = ok + ' von ' + f.data.length + ' Werten geladen' + (f.skipped ? ' · ' + f.skipped + ' andere Typen übersprungen' : '');
+      const vis = visibleFund();
+      const removed = (f.removed || 0) + (f.data.length - vis.length);
+      els.fundSummary.textContent = vis.filter(okd).length + ' von ' + vis.length + ' Werten geladen' + (removed ? ' · ' + removed + ' ohne Treffer entfernt' : '') + (f.skipped ? ' · ' + f.skipped + ' andere Typen übersprungen' : '');
       const date = new Date(f.fetchedAt);
       els.fundStamp.textContent = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
       sortedFund().forEach((d) => {
@@ -869,17 +874,18 @@ button { font-family: inherit; cursor: pointer; }
         if (aborted()) throw stop();
       }
 
-      // Nur Aktien und ETFs; alle anderen Typen (Anleihen, Fonds, Krypto, …) werden übersprungen
+      // Nur Aktien, ETFs und Fonds; alle anderen Typen (Anleihen, Krypto, …) werden übersprungen
+      const SUPPORTED = ['EQUITY', 'ETF', 'MUTUALFUND'];
       const found = resolved.filter((r) => r.status === 'ok');
-      const supported = found.filter((r) => r.quoteType === 'EQUITY' || r.quoteType === 'ETF');
-      const skippedSet = new Set(found.filter((r) => !(r.quoteType === 'EQUITY' || r.quoteType === 'ETF')).map((r) => r.isin));
+      const supported = found.filter((r) => SUPPORTED.includes(r.quoteType));
+      const skippedSet = new Set(found.filter((r) => !SUPPORTED.includes(r.quoteType)).map((r) => r.isin));
       const results = new Map(resolved.filter((r) => r.status !== 'ok').map((r) => [r.isin, r]));
       let fetchedAt = new Date().toISOString();
       let rateLimited = false;
       let lastError = '';
 
-      // Schritt 2: getrennte Anfragen für ETFs und Aktien
-      const groups = [['ETF', supported.filter((r) => r.quoteType === 'ETF')], ['Aktien', supported.filter((r) => r.quoteType === 'EQUITY')]];
+      // Schritt 2: getrennte Anfragen für ETFs, Fonds und Aktien
+      const groups = [['ETF', supported.filter((r) => r.quoteType === 'ETF')], ['Fonds', supported.filter((r) => r.quoteType === 'MUTUALFUND')], ['Aktien', supported.filter((r) => r.quoteType === 'EQUITY')]];
       for (const [label, list] of groups) {
         const parts = chunkArray(list, 30);
         for (let i = 0; i < parts.length; i++) {
@@ -899,11 +905,14 @@ button { font-family: inherit; cursor: pointer; }
         }
       }
 
-      const data = isins.filter((i) => !skippedSet.has(i)).map((i) => results.get(i) || { isin: i, status: 'error', error: 'keine Antwort' });
-      if (!data.some((d) => d.status === 'ok')) {
-        throw new Error(lastError || (skippedSet.size ? 'Im Dokument wurden keine Aktien oder ETFs erkannt.' : 'Es konnten keine Fundamentaldaten geladen werden.'));
+      const all = isins.filter((i) => !skippedSet.has(i)).map((i) => results.get(i) || { isin: i, status: 'error', error: 'keine Antwort' });
+      // Werte, zu denen nichts gefunden wurde, werden gelöscht
+      const data = all.filter((d) => d.status !== 'not_found' && !isEmptyOk(d));
+      const removed = all.length - data.length;
+      if (!data.some(okd)) {
+        throw new Error(lastError || (skippedSet.size && !supported.length ? 'Im Dokument wurden keine Aktien, ETFs oder Fonds erkannt.' : 'Zu keinem Wert wurden Fundamentaldaten gefunden.'));
       }
-      fundamentals = { fetchedAt, file: fileKey(f0), data, skipped: skippedSet.size };
+      fundamentals = { fetchedAt, file: fileKey(f0), data, skipped: skippedSet.size, removed };
       saveFundamentals(fundamentals);
       renderFundamentals();
       const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
@@ -972,7 +981,7 @@ button { font-family: inherit; cursor: pointer; }
       if (!systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
 
       // Ohne verwertbare Fundamentaldaten muss der Nutzer die Analyse bestätigen
-      if (!(fundamentals && fundamentals.data.some(okd))) {
+      if (!(fundamentals && visibleFund().some(okd))) {
         const proceed = await new Promise((resolve) => {
           els.warnDialog.returnValue = '';
           els.warnDialog.addEventListener('close', () => resolve(els.warnDialog.returnValue === 'ok'), { once: true });
