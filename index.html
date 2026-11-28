@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portfolio Analyzer</title>
-<link rel="icon" type="image/png" href="logo.png">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -91,6 +91,24 @@ button { font-family: inherit; cursor: pointer; }
 .fund-table .num { text-align: right; }
 .fund-name { font-weight: 500; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .fund-sub { color: var(--muted); font-size: 12px; }
+
+/* Sortierbare Fundamentaldaten, Warn-Dialog, Vollbild */
+.fund-table th.sortable { cursor: pointer; user-select: none; }
+.fund-table th.sortable:hover { background: #E2E8F0; }
+.warn-dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(520px, 92vw); box-shadow: 0 24px 64px rgba(15, 23, 42, .25); color: var(--text); background: var(--card); }
+.warn-dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.warn-inner { padding: 22px 24px; }
+.warn-inner h2 { margin: 0 0 10px; font-size: 17px; font-weight: 600; }
+.warn-inner p { margin: 0 0 8px; color: #334155; }
+.warn-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.btn-warn { background: #B45309; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; }
+.btn-warn:hover { background: #92400E; }
+.result.pseudo-full { position: fixed; inset: 0; z-index: 60; overflow: auto; border-radius: 0; }
+.result:fullscreen { overflow: auto; background: var(--card); border-radius: 0; border: none; }
+.result:fullscreen .result-head { position: sticky; top: 0; background: var(--card); z-index: 2; }
+.result:fullscreen .md { max-width: 1400px; margin: 0 auto; width: 100%; }
+.table-wrap { max-width: 100%; overscroll-behavior-x: contain; }
+.md td, .md th { overflow-wrap: normal; }
 
 /* Seitenpanel kompakt */
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -222,7 +240,7 @@ button { font-family: inherit; cursor: pointer; }
     <section class="card card-pad">
       <h2 class="card-title">Analyse-Module</h2>
       <label class="module"><input type="checkbox" data-module="modul_1" checked><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Einstufung, KGV, Trend</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_2" checked><div><b>Dividendenrendite &amp; Ausschüttungs-Check</b><span>Rendite, Payout, Jahresertrag</span></div></label>
+      <label class="module"><input type="checkbox" data-module="modul_2" checked><div><b>Dividendenanalyse</b><span>Rendite, Payout, Jahresertrag</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_3" checked><div><b>Asset Allocation</b><span>Bewertung, Klumpenrisiken</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_4" checked><div><b>Die 3 wichtigsten nächsten Steps</b><span>Top-3-Plan, Kaufen, Verkaufen</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_5" checked><div><b>Szenario- &amp; Risikoanalyse</b><span>KI-Crash, Zinsen, Öl, Krieg</span></div></label>
@@ -239,7 +257,7 @@ button { font-family: inherit; cursor: pointer; }
       </section>
       <section class="card card-pad sm">
         <h2 class="card-title">Datenschutz</h2>
-        <label class="module compact"><input type="checkbox" id="privacyToggle"><div><b>Zahlen verschleiern</b><span>Beträge ausblenden</span></div></label>
+        <label class="module compact"><input type="checkbox" id="privacyToggle"><div><b>Beträge ausblenden</b></div></label>
       </section>
     </div>
 
@@ -248,7 +266,7 @@ button { font-family: inherit; cursor: pointer; }
       <textarea class="extra" id="extraPrompt" placeholder="z. B. Fokus auf Dividendenwerte, Horizont 10 Jahre …"></textarea>
     </section>
 
-    <button class="btn-primary" id="analyzeBtn" type="button" disabled>Depot mit Gemini analysieren</button>
+    <button class="btn-primary" id="analyzeBtn" type="button" disabled>Depot analysieren</button>
     <div class="error hidden" id="errorBox" role="alert"></div>
   </aside>
 
@@ -256,8 +274,9 @@ button { font-family: inherit; cursor: pointer; }
     <div class="result-head">
       <h2>Analyse</h2>
       <div class="result-actions hidden" id="resultActions">
+        <button class="btn-secondary" id="fullBtn" type="button">Vollbild</button>
         <button class="btn-secondary" id="copyBtn" type="button">Markdown kopieren</button>
-        <button class="btn-secondary" id="printBtn" type="button">Drucken / PDF</button>
+        <button class="btn-secondary" id="exportBtn" type="button">HTML exportieren</button>
       </div>
     </div>
     <div class="empty" id="emptyState">
@@ -281,13 +300,26 @@ button { font-family: inherit; cursor: pointer; }
     </div>
     <div class="fund-scroll">
       <table class="fund-table">
-        <thead><tr><th>Wert</th><th>Typ</th><th class="num">Kurs</th><th class="num">KGV</th><th class="num">KGV erw.</th><th class="num">Div.-Rendite</th><th class="num">Div. je Aktie</th><th class="num">Marktkap.</th><th class="num">52-Wochen-Spanne</th><th class="num">Kursziel</th><th>Konsens</th></tr></thead>
+        <thead><tr id="fundHeadRow"></tr></thead>
         <tbody id="fundBody"></tbody>
       </table>
     </div>
     <div class="fund-dialog-foot">
       <span id="fundStamp"></span>
-      <span class="fund-actions"><button class="btn-link" id="fundReset" type="button">Zurücksetzen</button><button class="btn-secondary" id="fundReload" type="button">Neu laden</button></span>
+      <span class="fund-actions"><button class="btn-secondary" id="fundExport" type="button">HTML exportieren</button><button class="btn-link" id="fundReset" type="button">Zurücksetzen</button><button class="btn-secondary" id="fundReload" type="button">Neu laden</button></span>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="warn-dialog" id="warnDialog" aria-labelledby="warnTitle">
+  <div class="warn-inner">
+    <h2 id="warnTitle">Keine Fundamentaldaten verfügbar</h2>
+    <p>Die Fundamentaldaten (Yahoo Finance) können nicht an das KI-Modell übermittelt werden.</p>
+    <p>Kurse, KGV, Dividendenrenditen und Kursziele beruhen dann auf Annahmen des Modells und können veraltet oder ungenau sein.</p>
+    <p><strong>Möchtest du die Analyse trotzdem ohne Fundamentaldaten durchführen?</strong></p>
+    <div class="warn-actions">
+      <button class="btn-secondary" id="warnCancel" type="button">Abbrechen</button>
+      <button class="btn-warn" id="warnOk" type="button">Ja, ohne Fundamentaldaten analysieren</button>
     </div>
   </div>
 </dialog>
@@ -328,6 +360,34 @@ button { font-family: inherit; cursor: pointer; }
   let markdown = '';
   let loadingTimer = null;
   let loading = false;
+
+  /* ---------- HTML-Export ---------- */
+  const esc = (t) => String(t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const EXPORT_CSS = "body{font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F8FAFC;color:#0F172A;margin:0;padding:32px;line-height:1.55;font-size:14px}" +
+    '.wrap{max-width:1200px;margin:0 auto;background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:32px 40px}' +
+    'h1{font-size:24px;margin:0 0 4px}.meta{color:#64748B;font-size:12px;margin:0 0 24px}' +
+    'h2{font-size:19px;margin:36px 0 12px;padding-top:22px;border-top:1px solid #E2E8F0}h3{font-size:15px;margin:24px 0 8px}' +
+    'p,li{max-width:80ch}.table-wrap{overflow-x:auto;border:1px solid #E2E8F0;border-radius:10px;margin:0 0 20px}' +
+    'table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}' +
+    'th{text-align:left;background:#F1F5F9;padding:10px 14px;white-space:nowrap;border-bottom:1px solid #E2E8F0}' +
+    'td{padding:10px 14px;border-bottom:1px solid #E2E8F0;vertical-align:top;min-width:120px;max-width:380px}' +
+    'tbody tr:nth-child(even) td{background:#F8FAFC}td.num,th.num{text-align:right}td small{color:#64748B}' +
+    '.rating{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}' +
+    '.rating.strong-buy{background:#DCFCE7;color:#166534}.rating.buy{background:#ECFCCB;color:#3F6212}' +
+    '.rating.hold{background:#FEF3C7;color:#92400E}.rating.sell{background:#FEE2E2;color:#991B1B}' +
+    '.masked{background:#E2E8F0;color:#64748B;border-radius:4px;padding:0 6px}' +
+    '@media print{body{background:#fff;padding:0}.wrap{border:none;padding:0}.table-wrap{overflow:visible}}';
+  function buildExportDoc(title, meta, bodyHtml) {
+    return '<!DOCTYPE html>\n<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(title) + '</title><style>' + EXPORT_CSS + '</style></head><body><div class="wrap"><h1>' + esc(title) + '</h1><p class="meta">' + esc(meta) + '</p>' + bodyHtml + '</div></body></html>';
+  }
+  function downloadHtml(filename, html) {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   /* ---------- Fundamentaldaten: Zustand & PDF-Auslese ---------- */
   const FUND_KEY = 'tr_fundamentals_data';
@@ -381,7 +441,8 @@ button { font-family: inherit; cursor: pointer; }
       analyzeBtn: $('analyzeBtn'), errorBox: $('errorBox'),
       emptyState: $('emptyState'), loadingState: $('loadingState'), loadingText: $('loadingText'),
       output: $('output'), resultActions: $('resultActions'),
-      copyBtn: $('copyBtn'), printBtn: $('printBtn'),
+      copyBtn: $('copyBtn'), exportBtn: $('exportBtn'), fullBtn: $('fullBtn'),
+      fundExport: $('fundExport'), fundHeadRow: $('fundHeadRow'), warnDialog: $('warnDialog'), warnOk: $('warnOk'), warnCancel: $('warnCancel'),
       drawer: $('drawer'), backdrop: $('backdrop'), promptArea: $('promptArea'), promptMeta: $('promptMeta'),
       badge: $('moduleBadge'),
       fundBtn: $('fundBtn'), fundDialog: $('fundDialog'), fundClose: $('fundClose'), fundReload: $('fundReload'), fundSummary: $('fundSummary'),
@@ -512,7 +573,7 @@ button { font-family: inherit; cursor: pointer; }
       const anyModule = checkboxes.some((c) => c.checked);
       els.analyzeBtn.disabled = loading || !(file && anyModule);
       els.fundBtn.disabled = loading || (!file && !fundamentals);
-      if (!loading) els.analyzeBtn.textContent = 'Depot mit Gemini analysieren';
+      if (!loading) els.analyzeBtn.textContent = 'Depot analysieren';
     }
     function setFile(f) {
       clearError();
@@ -533,6 +594,11 @@ button { font-family: inherit; cursor: pointer; }
       els.fileInput.value = '';
       els.fileRow.classList.add('hidden');
       els.dropzone.classList.remove('hidden');
+      fundRun++;
+      if (fundBusy) setFundBusy(false);
+      fundamentals = null;
+      saveFundamentals(null);
+      renderFundamentals();
       updateAnalyzeState();
     }
     els.dropzone.addEventListener('click', () => els.fileInput.click());
@@ -566,7 +632,7 @@ button { font-family: inherit; cursor: pointer; }
         if (overlay) {
           els.loadingState.classList.remove('hidden');
           els.emptyState.classList.add('hidden'); els.output.classList.add('hidden'); els.resultActions.classList.add('hidden');
-          const steps = ['Datei wird vorbereitet …', 'Gemini liest das Dokument …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
+          const steps = ['Datei wird vorbereitet …', 'Dokument wird gelesen …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
           let i = 0;
           loadingTimer = setInterval(() => { i = Math.min(i + 1, steps.length - 1); setStatus(steps[i]); }, 4000);
         }
@@ -591,14 +657,65 @@ button { font-family: inherit; cursor: pointer; }
       const [div, unit] = v >= 1e12 ? [1e12, 'Bio.'] : v >= 1e9 ? [1e9, 'Mrd.'] : [1e6, 'Mio.'];
       return fmtNum(v / div) + ' ' + unit + (cur ? ' ' + cur : '');
     }
-    const TYPE_LABEL = { EQUITY: 'Aktie', ETF: 'ETF', MUTUALFUND: 'Fonds' };
+    const TYPE_LABEL = { EQUITY: 'Aktie', ETF: 'ETF' };
     const REC_LABEL = { strong_buy: 'Strong Buy', buy: 'Buy', hold: 'Hold', underperform: 'Sell', sell: 'Sell' };
+    const REC_RANK = { strong_buy: 1, buy: 2, hold: 3, underperform: 4, sell: 5 };
+    const okd = (d) => d.status === 'ok';
+    const numv = (v) => (typeof v === 'number' ? v : null);
+    const withCur = (v, d) => (typeof v === 'number' ? fmtNum(v) + (d.currency ? ' ' + d.currency : '') : '–');
+    const nameOf = (d) => (okd(d) ? (d.name || d.symbol || d.isin) : d.isin);
+    const subOf = (d) => (okd(d) ? [d.symbol, d.isin].filter(Boolean).join(' · ') : (d.status === 'not_found' ? 'nicht gefunden' : 'Fehler: ' + (d.error || 'unbekannt')));
+    // Reihenfolge der Spalten; sort = Sortierwert, text = Anzeige/Export
+    const FUND_COLS = [
+      { key: 'name', label: 'Wertpapier', sort: (d) => String(nameOf(d)).toLowerCase(), text: nameOf },
+      { key: 'type', label: 'Typ', sort: (d) => (okd(d) ? (TYPE_LABEL[d.quoteType] || d.quoteType || null) : null), text: (d) => (okd(d) ? (TYPE_LABEL[d.quoteType] || d.quoteType || '–') : '–') },
+      { key: 'price', label: 'Kurs', num: true, sort: (d) => numv(d.currentPrice), text: (d) => (okd(d) ? withCur(d.currentPrice, d) : '–') },
+      { key: 'target', label: 'Kursziel', num: true, sort: (d) => numv(d.targetMeanPrice), text: (d) => (okd(d) ? withCur(d.targetMeanPrice, d) : '–') },
+      { key: 'rec', label: 'Konsens', sort: (d) => REC_RANK[d.recommendationKey] ?? null, text: (d) => (okd(d) && d.recommendationKey ? (REC_LABEL[d.recommendationKey] || d.recommendationKey.replace(/_/g, ' ')) : '–') },
+      { key: 'pe', label: 'KGV', num: true, sort: (d) => numv(d.trailingPE), text: (d) => (okd(d) ? fmtNum(d.trailingPE, 1) : '–') },
+      { key: 'fpe', label: 'KGV erw.', num: true, sort: (d) => numv(d.forwardPE), text: (d) => (okd(d) ? fmtNum(d.forwardPE, 1) : '–') },
+      { key: 'yield', label: 'Div.-Rendite', num: true, sort: (d) => numv(d.dividendYield), text: (d) => (okd(d) && typeof d.dividendYield === 'number' ? fmtNum(d.dividendYield) + ' %' : '–') },
+      { key: 'divrate', label: 'Div. je Aktie', num: true, sort: (d) => numv(d.trailingAnnualDividendRate), text: (d) => (okd(d) ? withCur(d.trailingAnnualDividendRate, d) : '–') },
+      { key: 'cap', label: 'Marktkap.', num: true, sort: (d) => numv(d.marketCap), text: (d) => (okd(d) ? fmtCap(d.marketCap, d.currency) : '–') },
+      { key: 'range', label: '52-Wochen-Spanne', num: true, sort: (d) => numv(d.fiftyTwoWeekHigh), text: (d) => (okd(d) && typeof d.fiftyTwoWeekLow === 'number' && typeof d.fiftyTwoWeekHigh === 'number' ? fmtNum(d.fiftyTwoWeekLow) + ' – ' + fmtNum(d.fiftyTwoWeekHigh) : '–') }
+    ];
+    const fundSort = { key: 'name', dir: 1 }; // Standard: nach Wertpapier
+    function sortedFund() {
+      const col = FUND_COLS.find((c) => c.key === fundSort.key) || FUND_COLS[0];
+      return fundamentals.data.slice().sort((a, b) => {
+        const va = col.sort(a), vb = col.sort(b);
+        if (va === null && vb === null) return nameOf(a).localeCompare(nameOf(b), 'de');
+        if (va === null) return 1;   // leere Werte immer ans Ende
+        if (vb === null) return -1;
+        const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'de');
+        return c !== 0 ? c * fundSort.dir : nameOf(a).localeCompare(nameOf(b), 'de');
+      });
+    }
     let fundBusy = false;
+    let fundRun = 0;
     function refreshFundButton() {
       if (fundBusy) return;
       const ready = Boolean(fundamentals);
       els.fundBtn.classList.toggle('ready', ready);
       els.fundBtn.textContent = ready ? '📊 Fundamentaldaten anzeigen' : '🔍 Fundamentaldaten laden';
+    }
+    function renderFundHead() {
+      els.fundHeadRow.textContent = '';
+      FUND_COLS.forEach((c) => {
+        const th = document.createElement('th');
+        th.className = 'sortable' + (c.num ? ' num' : '');
+        th.tabIndex = 0;
+        const active = c.key === fundSort.key;
+        th.setAttribute('aria-sort', active ? (fundSort.dir > 0 ? 'ascending' : 'descending') : 'none');
+        th.textContent = c.label + (active ? (fundSort.dir > 0 ? ' ▲' : ' ▼') : '');
+        const toggle = () => {
+          if (fundSort.key === c.key) fundSort.dir *= -1; else { fundSort.key = c.key; fundSort.dir = 1; }
+          renderFundamentals();
+        };
+        th.addEventListener('click', toggle);
+        th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        els.fundHeadRow.appendChild(th);
+      });
     }
     function renderFundamentals() {
       const f = fundamentals;
@@ -606,39 +723,47 @@ button { font-family: inherit; cursor: pointer; }
       updateAnalyzeState();
       els.fundBody.textContent = '';
       if (!f) return;
-      const ok = f.data.filter((d) => d.status === 'ok').length;
-      els.fundSummary.textContent = ok + ' von ' + f.data.length + ' Werten geladen';
+      renderFundHead();
+      const ok = f.data.filter(okd).length;
+      els.fundSummary.textContent = ok + ' von ' + f.data.length + ' Werten geladen' + (f.skipped ? ' · ' + f.skipped + ' andere Typen übersprungen' : '');
       const date = new Date(f.fetchedAt);
       els.fundStamp.textContent = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
-      f.data.forEach((d) => {
+      sortedFund().forEach((d) => {
         const tr = document.createElement('tr');
-        const isOk = d.status === 'ok';
-        const first = document.createElement('td');
-        const name = document.createElement('div');
-        name.className = 'fund-name';
-        name.textContent = isOk ? (d.name || d.symbol || d.isin) : d.isin;
-        name.title = name.textContent;
-        const sub = document.createElement('div');
-        sub.className = 'fund-sub';
-        sub.textContent = isOk ? [d.symbol, d.isin].filter(Boolean).join(' · ') : (d.status === 'not_found' ? 'nicht gefunden' : 'Fehler: ' + (d.error || 'unbekannt'));
-        first.append(name, sub);
-        tr.appendChild(first);
-        const cols = isOk ? [
-          [TYPE_LABEL[d.quoteType] || d.quoteType || '–', false],
-          [typeof d.currentPrice === 'number' ? fmtNum(d.currentPrice) + ' ' + (d.currency || '') : '–', true],
-          [fmtNum(d.trailingPE, 1), true],
-          [fmtNum(d.forwardPE, 1), true],
-          [typeof d.dividendYield === 'number' ? fmtNum(d.dividendYield) + ' %' : '–', true],
-          [typeof d.trailingAnnualDividendRate === 'number' ? fmtNum(d.trailingAnnualDividendRate) + ' ' + (d.currency || '') : '–', true],
-          [fmtCap(d.marketCap, d.currency), true],
-          [typeof d.fiftyTwoWeekLow === 'number' && typeof d.fiftyTwoWeekHigh === 'number' ? fmtNum(d.fiftyTwoWeekLow) + ' – ' + fmtNum(d.fiftyTwoWeekHigh) : '–', true],
-          [typeof d.targetMeanPrice === 'number' ? fmtNum(d.targetMeanPrice) + ' ' + (d.currency || '') : '–', true],
-          [d.recommendationKey ? (REC_LABEL[d.recommendationKey] || d.recommendationKey.replace(/_/g, ' ')) : '–', false]
-        ] : Array.from({ length: 10 }, () => ['–', false]);
-        cols.forEach(([text, num]) => { const td = document.createElement('td'); if (num) td.className = 'num'; td.textContent = text; tr.appendChild(td); });
+        FUND_COLS.forEach((c, i) => {
+          const td = document.createElement('td');
+          if (c.num) td.className = 'num';
+          if (i === 0) {
+            const name = document.createElement('div');
+            name.className = 'fund-name';
+            name.textContent = nameOf(d);
+            name.title = name.textContent;
+            const sub = document.createElement('div');
+            sub.className = 'fund-sub';
+            sub.textContent = subOf(d);
+            td.append(name, sub);
+          } else {
+            td.textContent = c.text(d);
+          }
+          tr.appendChild(td);
+        });
         els.fundBody.appendChild(tr);
       });
     }
+    function exportFundamentals() {
+      if (!fundamentals) return;
+      const head = FUND_COLS.map((c) => '<th' + (c.num ? ' class="num"' : '') + '>' + esc(c.label) + '</th>').join('');
+      const body = sortedFund().map((d) => '<tr>' + FUND_COLS.map((c, i) => i === 0
+        ? '<td><strong>' + esc(nameOf(d)) + '</strong><br><small>' + esc(subOf(d)) + '</small></td>'
+        : '<td' + (c.num ? ' class="num"' : '') + '>' + esc(c.text(d)) + '</td>').join('') + '</tr>').join('');
+      const date = new Date(fundamentals.fetchedAt);
+      const meta = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
+      downloadHtml('fundamentaldaten-' + today() + '.html', buildExportDoc('Fundamentaldaten', meta, '<div class="table-wrap"><table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>'));
+    }
+    els.fundExport.addEventListener('click', exportFundamentals);
+    els.warnOk.addEventListener('click', () => els.warnDialog.close('ok'));
+    els.warnCancel.addEventListener('click', () => els.warnDialog.close('cancel'));
+
     async function postFund(body) {
       let res;
       try {
@@ -653,25 +778,34 @@ button { font-family: inherit; cursor: pointer; }
     }
     const chunkArray = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
 
-    async function runFundamentals(statusFn) {
+    async function runFundamentals(statusFn, run) {
       if (!file) throw new Error('Bitte lade zuerst ein Dokument hoch.');
+      const f0 = file;
+      const stop = () => Object.assign(new Error('abgebrochen'), { silent: true });
+      const aborted = () => run !== fundRun || file !== f0;
       statusFn('Lese ISINs aus PDF …');
-      const isins = await extractIsins(file);
+      const isins = await extractIsins(f0);
+      if (aborted()) throw stop();
 
       // Schritt 1: ISINs in Yahoo-Symbole auflösen (liefert auch ETF oder Aktie)
       statusFn('Ordne ' + isins.length + ' ISINs zu …');
       const resolved = [];
-      for (const part of chunkArray(isins, 40)) resolved.push(...(await postFund({ mode: 'resolve', isins: part })).data);
+      for (const part of chunkArray(isins, 40)) {
+        resolved.push(...(await postFund({ mode: 'resolve', isins: part })).data);
+        if (aborted()) throw stop();
+      }
 
-      // Schritt 2: getrennte Anfragen für ETFs und Aktien
-      const isEtf = (r) => r.quoteType === 'ETF' || r.quoteType === 'MUTUALFUND';
+      // Nur Aktien und ETFs; alle anderen Typen (Anleihen, Fonds, Krypto, …) werden übersprungen
       const found = resolved.filter((r) => r.status === 'ok');
+      const supported = found.filter((r) => r.quoteType === 'EQUITY' || r.quoteType === 'ETF');
+      const skippedSet = new Set(found.filter((r) => !(r.quoteType === 'EQUITY' || r.quoteType === 'ETF')).map((r) => r.isin));
       const results = new Map(resolved.filter((r) => r.status !== 'ok').map((r) => [r.isin, r]));
       let fetchedAt = new Date().toISOString();
       let rateLimited = false;
       let lastError = '';
-      const groups = [['ETF', found.filter(isEtf)], ['Aktien', found.filter((r) => !isEtf(r))]];
 
+      // Schritt 2: getrennte Anfragen für ETFs und Aktien
+      const groups = [['ETF', supported.filter((r) => r.quoteType === 'ETF')], ['Aktien', supported.filter((r) => r.quoteType === 'EQUITY')]];
       for (const [label, list] of groups) {
         const parts = chunkArray(list, 30);
         for (let i = 0; i < parts.length; i++) {
@@ -687,12 +821,15 @@ button { font-family: inherit; cursor: pointer; }
             if (limited) rateLimited = true;
             parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: limited ? 'Yahoo-Rate-Limit' : 'Abruf fehlgeschlagen' }));
           }
+          if (aborted()) throw stop();
         }
       }
 
-      const data = isins.map((i) => results.get(i) || { isin: i, status: 'error', error: 'keine Antwort' });
-      if (!data.some((d) => d.status === 'ok')) throw new Error(lastError || 'Es konnten keine Fundamentaldaten geladen werden.');
-      fundamentals = { fetchedAt, file: fileKey(file), data };
+      const data = isins.filter((i) => !skippedSet.has(i)).map((i) => results.get(i) || { isin: i, status: 'error', error: 'keine Antwort' });
+      if (!data.some((d) => d.status === 'ok')) {
+        throw new Error(lastError || (skippedSet.size ? 'Im Dokument wurden keine Aktien oder ETFs erkannt.' : 'Es konnten keine Fundamentaldaten geladen werden.'));
+      }
+      fundamentals = { fetchedAt, file: fileKey(f0), data, skipped: skippedSet.size };
       saveFundamentals(fundamentals);
       renderFundamentals();
       const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
@@ -708,10 +845,11 @@ button { font-family: inherit; cursor: pointer; }
     async function loadFundamentalsManually() {
       if (!file) { showError('Bitte lade zuerst das PDF hoch.'); return; }
       clearError();
+      const run = ++fundRun;
       setFundBusy(true, 'Lese ISINs aus PDF …');
-      try { await runFundamentals((t) => setFundBusy(true, t)); }
-      catch (err) { showError(err.message || 'Fundamentaldaten konnten nicht geladen werden.'); }
-      finally { setFundBusy(false); }
+      try { await runFundamentals((t) => { if (run === fundRun) setFundBusy(true, t); }, run); }
+      catch (err) { if (!err.silent) showError(err.message || 'Fundamentaldaten konnten nicht geladen werden.'); }
+      finally { if (run === fundRun) setFundBusy(false); }
     }
     els.fundBtn.addEventListener('click', () => {
       if (fundBusy) return;
@@ -758,6 +896,16 @@ button { font-family: inherit; cursor: pointer; }
       const systemPrompt = els.promptArea.value.trim();
       if (!systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
 
+      // Ohne verwertbare Fundamentaldaten muss der Nutzer die Analyse bestätigen
+      if (!(fundamentals && fundamentals.data.some(okd))) {
+        const proceed = await new Promise((resolve) => {
+          els.warnDialog.returnValue = '';
+          els.warnDialog.addEventListener('close', () => resolve(els.warnDialog.returnValue === 'ok'), { once: true });
+          els.warnDialog.showModal();
+        });
+        if (!proceed) return;
+      }
+
       // Gemini-Analyse, ggf. mit den geladenen Fundamentaldaten als verifiziertem Kontext
       setLoading(true, { text: 'Datei wird vorbereitet …' });
       try {
@@ -792,7 +940,25 @@ button { font-family: inherit; cursor: pointer; }
       }
       setTimeout(() => { els.copyBtn.textContent = 'Markdown kopieren'; }, 1800);
     });
-    els.printBtn.addEventListener('click', () => window.print());
+    const resultCard = $('resultCard');
+    const updateFullLabel = () => { els.fullBtn.textContent = (document.fullscreenElement === resultCard || resultCard.classList.contains('pseudo-full')) ? 'Vollbild beenden' : 'Vollbild'; };
+    els.fullBtn.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (resultCard.requestFullscreen) resultCard.requestFullscreen().catch(() => { resultCard.classList.toggle('pseudo-full'); updateFullLabel(); });
+      else { resultCard.classList.toggle('pseudo-full'); updateFullLabel(); }
+    });
+    document.addEventListener('fullscreenchange', updateFullLabel);
+    els.exportBtn.addEventListener('click', () => {
+      if (!markdown) return;
+      const clone = els.output.cloneNode(true);
+      // Verschleierte Zahlen bleiben im Export verdeckt (Originalwerte werden entfernt)
+      clone.querySelectorAll('.masked').forEach((sp) => {
+        sp.textContent = MASK;
+        ['data-value', 'tabindex', 'role', 'title'].forEach((a) => sp.removeAttribute(a));
+        sp.classList.remove('revealed');
+      });
+      downloadHtml('portfolio-analyse-' + today() + '.html', buildExportDoc('Portfolio-Analyse', 'Erstellt am ' + new Date().toLocaleDateString('de-DE'), clone.innerHTML));
+    });
 
     renderFundamentals();
     refreshPrompt();
@@ -812,6 +978,7 @@ const PROMPT_CONFIG = {
 ALLGEMEINE REGELN:
 - Extrahiere alle Positionen (Name, ISIN/Ticker, Stückzahl, aktueller Kurswert, Positionsgröße in %, und – falls im Dokument erkennbar – Einstandskurs / Gewinn & Verlust).
 - Nutze für deine Auswertung ausschließlich die im Dokument enthaltenen Fakten sowie fundiertes Finanzwissen; erfinde keine Kursdaten, wenn dir keine Echtzeitdaten vorliegen, und kennzeichne Schätzungen transparent.
+- FUNDAMENTALDATEN: Werden dir verifizierte Fundamentaldaten (Yahoo Finance) übermittelt, musst du für jegliche Analysen immer auf diese Daten zurückgreifen (Kurs, KGV, erwartetes KGV, Dividendenrendite, Dividende je Aktie, Kursziel, Konsens, Marktkapitalisierung, 52-Wochen-Spanne). Nur wenn eine Zahl dort fehlt (null) oder eine Position nicht enthalten ist, darfst du Zahlen annehmen oder schätzen; kennzeichne diese dann transparent mit "~".
 - Formatiere deine Ausgabe sauber in übersichtlichem Markdown (Tabellen für Vergleiche, Fettgedrucktes für Kernaussagen, klare Überschriften).
 - Gib keine Anlageberatung im rechtlichen Sinne, sondern eine analytische Entscheidungsgrundlage.
 - Bearbeite ausschließlich die unten aktivierten Analyse-Module in genau der vorgegebenen Reihenfolge.`,
