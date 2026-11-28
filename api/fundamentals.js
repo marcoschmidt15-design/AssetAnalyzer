@@ -91,7 +91,8 @@ async function fetchSummary(symbol) {
   const ks = r.defaultKeyStatistics || {};
   const pr = r.price || {};
   const fd = r.financialData || {};
-  const yieldFraction = raw(sd.dividendYield) ?? raw(sd.yield) ?? raw(sd.trailingAnnualDividendYield);
+  // Aktien: dividendYield; Fonds/ETFs: häufig yield (summaryDetail oder defaultKeyStatistics)
+  const yieldFraction = raw(sd.dividendYield) ?? raw(sd.yield) ?? raw(ks.yield) ?? raw(sd.trailingAnnualDividendYield);
   return {
     name: pr.longName || pr.shortName || null,
     quoteType: pr.quoteType || null,
@@ -162,6 +163,18 @@ async function fetchDetailsFor(item) {
     if (err.status === 429) throw err;
     details = await fetchQuoteFallback(item.symbol);
   }
+  if (details.dividendYield === null && typeof details.currentPrice === 'number' && details.currentPrice > 0) {
+    try {
+      const sum = await fetchTrailingDividends(item.symbol);
+      if (sum !== null) {
+        details.dividendYield = round((sum / details.currentPrice) * 100);
+        if (details.trailingAnnualDividendRate === null) details.trailingAnnualDividendRate = round(sum, 4);
+      }
+    } catch {
+      // Fallback ist optional, Fehler hier lassen den Wert einfach leer
+    }
+  }
+
   return {
     ...emptyResult(item.isin),
     symbol: item.symbol,
@@ -178,6 +191,20 @@ async function resolveOne(isin) {
 }
 
 // Beide Schritte (Kompatibilitätsmodus)
+// Fallback: Yahoo liefert für viele UCITS-ETFs/Fonds keine Rendite, aber die einzelnen Ausschüttungen.
+// Summe der Ausschüttungen der letzten 12 Monate (in der Handelswährung des Symbols)
+async function fetchTrailingDividends(symbol) {
+  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1mo&events=div`;
+  const data = await yahooGet(url);
+  const divs = data?.chart?.result?.[0]?.events?.dividends;
+  if (!divs) return null;
+  const cutoff = Date.now() / 1000 - 366 * 86400;
+  const sum = Object.values(divs)
+    .filter((d) => typeof d?.amount === 'number' && d.date >= cutoff)
+    .reduce((acc, d) => acc + d.amount, 0);
+  return sum > 0 ? sum : null;
+}
+
 async function fetchOne(isin) {
   const r = await resolveSymbol(isin);
   if (!r) return { ...emptyResult(isin), status: 'not_found' };
