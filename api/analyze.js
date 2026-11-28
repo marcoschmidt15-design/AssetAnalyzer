@@ -13,6 +13,43 @@ export const config = {
   maxDuration: 60,
 };
 
+const FUND_FIELDS = [
+  'isin', 'symbol', 'name', 'quoteType', 'currency', 'currentPrice', 'trailingPE', 'forwardPE',
+  'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow',
+  'targetMeanPrice', 'recommendationKey',
+];
+
+// Übernimmt nur bekannte Felder mit einfachen Typen (keine freien Texte ins Prompt schleusen)
+function sanitizeFundamentals(input) {
+  if (!input || !Array.isArray(input.data)) return null;
+  const items = input.data
+    .filter((d) => d && d.status === 'ok')
+    .slice(0, 80)
+    .map((d) => {
+      const out = {};
+      for (const key of FUND_FIELDS) {
+        const v = d[key];
+        out[key] = typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' ? v.slice(0, 80) : null;
+      }
+      return out;
+    });
+  if (items.length === 0) return null;
+  const date = new Date(input.fetchedAt);
+  const stand = Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleDateString('de-DE');
+  return { stand, items };
+}
+
+function buildFundamentalsBlock(fund) {
+  return (
+    `VERIFIZIERTE FUNDAMENTALDATEN (Yahoo Finance Stand: ${fund.stand}): ` +
+    'Nutze für KGV, Dividendenrendite, aktuellen Kurs und 52-Wochen-Spanne zwingend die folgenden vorab abgerufenen ' +
+    'Echtzeit-Daten statt eigener Schätzungen. Nur wenn ein Feld hier null ist oder eine Position fehlt, darfst du Werte annehmen oder schätzen und kennzeichnest sie mit ~. ' +
+    'Hinweise: dividendYield ist in Prozent angegeben, Kurse und Dividenden je Aktie sind in der Währung des Feldes currency, ' +
+    'trailingPE ist das aktuelle KGV, forwardPE das erwartete KGV. Ordne die Daten über die ISIN den Positionen im Dokument zu: ' +
+    JSON.stringify(fund.items)
+  );
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -33,7 +70,7 @@ export default async function handler(req, res) {
     }
   }
 
-  const { fileBase64, mimeType, systemPrompt, model } = body || {};
+  const { fileBase64, mimeType, systemPrompt, model, fundamentalsData } = body || {};
   const selectedModel = model || DEFAULT_MODEL;
 
   if (!ALLOWED_MODELS.includes(selectedModel)) {
@@ -52,8 +89,11 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Der System-Prompt ist leer.' });
   }
 
+  const fund = sanitizeFundamentals(fundamentalsData);
+  const finalSystemPrompt = fund ? `${systemPrompt}\n\n${buildFundamentalsBlock(fund)}` : systemPrompt;
+
   const payload = {
-    systemInstruction: { parts: [{ text: systemPrompt }] },
+    systemInstruction: { parts: [{ text: finalSystemPrompt }] },
     contents: [
       {
         role: 'user',

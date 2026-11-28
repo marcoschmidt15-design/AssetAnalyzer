@@ -11,6 +11,7 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const MAX_ISINS = 60;
+const SUPPORTED_TYPES = ['EQUITY', 'ETF']; // nur Aktien und ETFs
 const CHUNK_SIZE = 5; // parallele Abfragen pro Runde, schont das Yahoo-Rate-Limit
 
 // Session (Cookie + Crumb) bleibt bei warmen Instanzen erhalten
@@ -180,6 +181,9 @@ async function resolveOne(isin) {
 async function fetchOne(isin) {
   const r = await resolveSymbol(isin);
   if (!r) return { ...emptyResult(isin), status: 'not_found' };
+  if (r.quoteType && !SUPPORTED_TYPES.includes(r.quoteType)) {
+    return { ...emptyResult(isin), status: 'skipped', symbol: r.symbol, name: r.name, quoteType: r.quoteType };
+  }
   return fetchDetailsFor({ isin, ...r });
 }
 
@@ -246,7 +250,7 @@ export default async function handler(req, res) {
         name: typeof it?.name === 'string' ? it.name.slice(0, 120) : null,
         quoteType: typeof it?.quoteType === 'string' ? it.quoteType.slice(0, 20) : null,
       }))
-      .filter((it) => ISIN_RE.test(it.isin) && SYMBOL_RE.test(it.symbol));
+      .filter((it) => ISIN_RE.test(it.isin) && SYMBOL_RE.test(it.symbol) && (!it.quoteType || SUPPORTED_TYPES.includes(it.quoteType)));
     if (list.length === 0) return res.status(400).json({ error: 'Keine gültigen Werte im Request.' });
     worker = fetchDetailsFor;
     idOf = (it) => it.isin;
