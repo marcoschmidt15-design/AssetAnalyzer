@@ -111,6 +111,13 @@ button { font-family: inherit; cursor: pointer; }
 .md td, .md th { overflow-wrap: normal; }
 .md th:hover { background: #E2E8F0; }
 
+/* Fußzeile */
+.footer { max-width: 1480px; margin: 0 auto; padding: 0 32px 28px; }
+.footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.footer-inner strong { color: var(--text); font-weight: 600; }
+.footer-ver { display: inline-flex; align-items: center; gap: 10px; }
+.ver-badge { background: var(--accent-soft); color: var(--accent); font-weight: 600; padding: 2px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+
 /* Seitenpanel kompakt */
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .card-pad.sm { padding: 14px; }
@@ -191,12 +198,13 @@ button { font-family: inherit; cursor: pointer; }
   .layout { grid-template-columns: 1fr; padding: 16px; }
   .sidebar { position: static; max-height: none; overflow: visible; }
   .nav { padding: 0 16px; }
+  .footer { padding: 0 16px 24px; }
   .md { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .drawer, .backdrop, .spinner { transition: none; animation-duration: 2s; } }
 @media print {
   body { background: #fff; }
-  .nav, .sidebar, .result-actions, .drawer, .backdrop { display: none !important; }
+  .nav, .sidebar, .result-actions, .drawer, .backdrop, .footer { display: none !important; }
   .layout { display: block; padding: 0; max-width: none; }
   .card { border: none; }
   .table-wrap { overflow: visible; }
@@ -292,6 +300,13 @@ button { font-family: inherit; cursor: pointer; }
     <article class="md hidden" id="output"></article>
   </section>
 </main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <span>© <span id="footerYear"></span> <strong>Marco Schmidt</strong> · Portfolio Analyzer</span>
+    <span class="footer-ver"><span class="ver-badge" id="footerVersion"></span><span id="footerBuilt"></span></span>
+  </div>
+</footer>
 
 <dialog class="fund-dialog" id="fundDialog" aria-labelledby="fundTitle">
   <div class="fund-dialog-inner">
@@ -1044,6 +1059,13 @@ button { font-family: inherit; cursor: pointer; }
       downloadHtml('portfolio-analyse-' + today() + '.html', buildExportDoc('Portfolio-Analyse', 'Erstellt am ' + new Date().toLocaleDateString('de-DE'), clone.innerHTML));
     });
 
+    // Fußzeile: Version und Zeitstempel kommen aus APP_VERSION (Konfigurationsblock ganz unten)
+    const built = new Date(APP_VERSION.built);
+    $('footerYear').textContent = built.getFullYear();
+    $('footerVersion').textContent = 'Version ' + APP_VERSION.number;
+    const tz = { timeZone: 'Europe/Berlin' };
+    $('footerBuilt').textContent = built.toLocaleDateString('de-DE', { dateStyle: 'long', ...tz }) + ', ' + built.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', ...tz }) + ' Uhr';
+
     renderFundamentals();
     refreshPrompt();
   }
@@ -1114,6 +1136,14 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 - Nutze ausschließlich relative Angaben: prozentuale Depotanteile, Renditen in %, prozentuale Veränderungen und Verhältnisse.
 - Wo ein Modul absolute Werte verlangt (z. B. jährliche Dividendeneinnahmen in Euro), gib stattdessen den Wert in % des Gesamtdepots an.
 - Kurse und Kennzahlen einzelner Wertpapiere am Markt (z. B. KGV, Dividendenrendite in %) sind weiterhin erlaubt.`
+};
+</script>
+
+<script>
+// ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
+const APP_VERSION = {
+  number: '1.0.0',
+  built: '2026-11-28T16:32:00+01:00'
 };
 </script>
 </body>
