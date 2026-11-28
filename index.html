@@ -221,7 +221,6 @@ button { font-family: inherit; cursor: pointer; }
 
     <section class="card card-pad">
       <h2 class="card-title">Analyse-Module</h2>
-      <label class="module"><input type="checkbox" id="fundToggle" checked><div><b>Fundamental-Analyse</b><span>Yahoo-Kennzahlen, ohne Gemini</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_1" checked><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Einstufung, KGV, Trend</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_2" checked><div><b>Dividendenrendite &amp; Ausschüttungs-Check</b><span>Rendite, Payout, Jahresertrag</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_3" checked><div><b>Asset Allocation</b><span>Bewertung, Klumpenrisiken</span></div></label>
@@ -385,7 +384,7 @@ button { font-family: inherit; cursor: pointer; }
       copyBtn: $('copyBtn'), printBtn: $('printBtn'),
       drawer: $('drawer'), backdrop: $('backdrop'), promptArea: $('promptArea'), promptMeta: $('promptMeta'),
       badge: $('moduleBadge'),
-      fundBtn: $('fundBtn'), fundToggle: $('fundToggle'), fundDialog: $('fundDialog'), fundClose: $('fundClose'), fundReload: $('fundReload'), fundSummary: $('fundSummary'),
+      fundBtn: $('fundBtn'), fundDialog: $('fundDialog'), fundClose: $('fundClose'), fundReload: $('fundReload'), fundSummary: $('fundSummary'),
       fundBody: $('fundBody'), fundStamp: $('fundStamp'), fundReset: $('fundReset'), privacy: $('privacyToggle'), extra: $('extraPrompt'), model: $('modelSelect')
     };
     const checkboxes = Array.from(document.querySelectorAll('input[data-module]'));
@@ -511,11 +510,10 @@ button { font-family: inherit; cursor: pointer; }
     function clearError() { els.errorBox.classList.add('hidden'); }
     function updateAnalyzeState() {
       const anyModule = checkboxes.some((c) => c.checked);
-      els.analyzeBtn.disabled = loading || !(file && (anyModule || els.fundToggle.checked));
+      els.analyzeBtn.disabled = loading || !(file && anyModule);
       els.fundBtn.disabled = loading || (!file && !fundamentals);
-      if (!loading) els.analyzeBtn.textContent = anyModule ? 'Depot mit Gemini analysieren' : 'Fundamentaldaten laden';
+      if (!loading) els.analyzeBtn.textContent = 'Depot mit Gemini analysieren';
     }
-    els.fundToggle.addEventListener('change', updateAnalyzeState);
     function setFile(f) {
       clearError();
       if (!f) return;
@@ -528,6 +526,7 @@ button { font-family: inherit; cursor: pointer; }
       els.dropzone.classList.add('hidden');
       els.fileRow.classList.remove('hidden');
       updateAnalyzeState();
+      if (!fundamentals && f.type === 'application/pdf') loadFundamentalsManually();
     }
     function removeFile() {
       file = null;
@@ -755,20 +754,11 @@ button { font-family: inherit; cursor: pointer; }
     els.analyzeBtn.addEventListener('click', async () => {
       if (!file) return;
       clearError();
-      const geminiActive = checkboxes.some((c) => c.checked);
+      if (!checkboxes.some((c) => c.checked)) return;
       const systemPrompt = els.promptArea.value.trim();
-      if (geminiActive && !systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
+      if (!systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
 
-      // Schritt 1: Fundamental-Analyse (ohne Gemini)
-      if (els.fundToggle.checked) {
-        setLoading(true, { text: 'Lese ISINs aus PDF …', overlay: false });
-        try { await runFundamentals(setStatus); }
-        catch (err) { showError(err.message || 'Fundamentaldaten konnten nicht geladen werden.'); }
-        if (!geminiActive) { setLoading(false); return; }
-      }
-      if (!geminiActive) return;
-
-      // Schritt 2: Gemini-Analyse, ggf. mit gespeicherten Fundamentaldaten als verifiziertem Kontext
+      // Gemini-Analyse, ggf. mit den geladenen Fundamentaldaten als verifiziertem Kontext
       setLoading(true, { text: 'Datei wird vorbereitet …' });
       try {
         const fileBase64 = await toBase64(file);
