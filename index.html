@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asset Analyzer</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon192.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/icon192.png?v=2">
+<link rel="manifest" href="/manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Asset Analyzer">
@@ -314,6 +314,7 @@ body.scroll-locked { overflow: hidden; }
 </head>
 <body>
 
+<!-- ===== Kopfzeile ===== -->
 <header class="nav">
   <div class="brand">
     <img src="logo.png" alt="Asset Analyzer" width="52" height="52" onerror="this.style.display='none'">
@@ -324,8 +325,10 @@ body.scroll-locked { overflow: hidden; }
   </button>
 </header>
 
+<!-- ===== Hauptbereich: Steuerung links, Ergebnis rechts ===== -->
 <main class="layout">
-  <aside class="sidebar">
+  <!-- ===== Steuerung: Dokument, Module, Einstellungen, Start ===== -->
+<aside class="sidebar">
     <section class="card card-body">
       <h2 class="card-title">Dokument</h2>
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Datei auswählen">
@@ -367,7 +370,7 @@ body.scroll-locked { overflow: hidden; }
       </section>
       <section class="card card-body sm">
         <h2 class="card-title">Datenschutz</h2>
-        <label class="module compact"><input type="checkbox" id="privacyToggle"><div><b>Beträge ausblenden</b></div></label>
+        <label class="module compact"><input type="checkbox" id="hideAmountsToggle"><div><b>Beträge ausblenden</b></div></label>
       </section>
     </div>
 
@@ -383,7 +386,7 @@ body.scroll-locked { overflow: hidden; }
   <section class="card result" id="resultCard">
     <div class="result-head">
       <h2>Analyse</h2>
-      <div class="result-actions hidden" id="resultActions">
+      <div class="result-actions hidden" id="resultActionButtons">
         <button class="btn-secondary" id="fullscreenButton" type="button">Vollbild</button>
         <button class="btn-secondary" id="copyMarkdownButton" type="button">Markdown kopieren</button>
         <button class="btn-secondary" id="exportAnalysisButton" type="button">HTML exportieren</button>
@@ -396,12 +399,13 @@ body.scroll-locked { overflow: hidden; }
       </div>
     </div>
     <div class="loading-state hidden" id="loadingState">
-      <div><div class="spinner"></div><span id="loadingText">Analyse läuft …</span></div>
+      <div><div class="spinner"></div><span id="loadingStatusText">Analyse läuft …</span></div>
     </div>
     <article class="analysis-content hidden" id="analysisOutput"></article>
   </section>
 </main>
 
+<!-- ===== Fußzeile mit Name und Version ===== -->
 <footer class="footer">
   <div class="footer-inner">
     <span>© <span id="footerYear"></span> <strong>Marco Schmidt</strong> · Asset Analyzer</span>
@@ -409,6 +413,7 @@ body.scroll-locked { overflow: hidden; }
   </div>
 </footer>
 
+<!-- ===== Dialog: Fundamentaldaten ===== -->
 <dialog class="fundamentals-dialog" id="fundamentalsDialog" aria-labelledby="fundamentalsTitle">
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
@@ -428,6 +433,7 @@ body.scroll-locked { overflow: hidden; }
   </div>
 </dialog>
 
+<!-- ===== Dialog: Warnung ohne Fundamentaldaten ===== -->
 <dialog class="confirm-dialog" id="missingFundamentalsDialog" aria-labelledby="missingFundamentalsTitle">
   <div class="confirm-dialog-inner">
     <h2 id="missingFundamentalsTitle">Keine Fundamentaldaten verfügbar</h2>
@@ -442,6 +448,7 @@ body.scroll-locked { overflow: hidden; }
 </dialog>
 
 <div class="backdrop" id="backdrop"></div>
+<!-- ===== Seitenleiste: System-Prompt ===== -->
 <aside class="drawer" id="drawer" aria-hidden="true" aria-label="System-Prompt">
   <div class="drawer-head">
     <h2>System-Prompt</h2>
@@ -464,7 +471,7 @@ body.scroll-locked { overflow: hidden; }
  * Aufbau dieses Skripts
  *   1. Konstanten                      (Limits, Muster, Speicher-Schlüssel)
  *   2. Reine Hilfsfunktionen           (Tabellen-Sortierung, HTML-Export, ISIN-Prüfung, Speicher)
- *   3. init() – Verdrahtung der UI in Abschnitten:
+ *   3. initializeApp() – Verdrahtung der UI in Abschnitten:
  *        System-Prompt · Datenschutz (Zahlen verschleiern) · Upload · Analyse ·
  *        Fundamentaldaten (Tabelle, Abruf, Dialog) · Ergebnis-Aktionen (Kopieren, Export, Vollbild)
  *
@@ -648,19 +655,19 @@ body.scroll-locked { overflow: hidden; }
     return isins;
   }
 
-  function init() {
+  function initializeApp() {
     const dom = {
       dropzone: byId('dropzone'), fileInput: byId('fileInput'), fileRow: byId('fileRow'),
       fileName: byId('fileName'), fileSize: byId('fileSize'), removeFileButton: byId('removeFileButton'),
       analyzeButton: byId('analyzeButton'), errorMessage: byId('errorMessage'),
-      emptyState: byId('emptyState'), loadingState: byId('loadingState'), loadingText: byId('loadingText'),
-      analysisOutput: byId('analysisOutput'), resultActions: byId('resultActions'),
+      emptyState: byId('emptyState'), loadingState: byId('loadingState'), loadingStatusText: byId('loadingStatusText'),
+      analysisOutput: byId('analysisOutput'), resultActionButtons: byId('resultActionButtons'),
       copyMarkdownButton: byId('copyMarkdownButton'), exportAnalysisButton: byId('exportAnalysisButton'), fullscreenButton: byId('fullscreenButton'),
       fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
       drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
       badge: byId('activeModuleBadge'),
       fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsCloseButton: byId('fundamentalsCloseButton'), fundamentalsReloadButton: byId('fundamentalsReloadButton'), fundamentalsSummary: byId('fundamentalsSummary'),
-      fundamentalsTableBody: byId('fundamentalsTableBody'), fundamentalsTimestamp: byId('fundamentalsTimestamp'), fundamentalsResetButton: byId('fundamentalsResetButton'), privacy: byId('privacyToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
+      fundamentalsTableBody: byId('fundamentalsTableBody'), fundamentalsTimestamp: byId('fundamentalsTimestamp'), fundamentalsResetButton: byId('fundamentalsResetButton'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
     };
     const moduleCheckboxes = Array.from(document.querySelectorAll('input[data-module]'));
 
@@ -671,7 +678,7 @@ body.scroll-locked { overflow: hidden; }
       const parts = [PROMPT_CONFIG.base].concat(active.map((k) => PROMPT_CONFIG.modules[k]));
       const extra = dom.extra.value.trim();
       if (extra) parts.push('[ZUSÄTZLICHE ANWEISUNGEN DES NUTZERS]\n' + extra);
-      if (dom.privacy.checked) parts.push(PROMPT_CONFIG.privacy);
+      if (dom.hideAmounts.checked) parts.push(PROMPT_CONFIG.privacy);
       return parts.join('\n\n');
     }
     function updateSystemPromptLength() {
@@ -687,7 +694,7 @@ body.scroll-locked { overflow: hidden; }
     }
     moduleCheckboxes.forEach((c) => c.addEventListener('change', rebuildSystemPrompt));
     dom.extra.addEventListener('input', rebuildSystemPrompt);
-    dom.privacy.addEventListener('change', () => { rebuildSystemPrompt(); if (analysisMarkdown) renderAnalysis(analysisMarkdown); });
+    dom.hideAmounts.addEventListener('change', () => { rebuildSystemPrompt(); if (analysisMarkdown) renderAnalysis(analysisMarkdown); });
 
     /* ---------- Datenschutz: Zahlen verschleiern ---------- */
     function createMaskedValue(value) {
@@ -700,7 +707,7 @@ body.scroll-locked { overflow: hidden; }
       span.title = 'Klicken zum Anzeigen';
       return span;
     }
-    function maskTableColumns(root) {
+    function maskAmountColumns(root) {
       root.querySelectorAll('table').forEach((table) => {
         const cols = Array.from(table.querySelectorAll('thead th')).map((th) => isMaskedColumn(th.textContent));
         if (!cols.some(Boolean)) return;
@@ -730,7 +737,7 @@ body.scroll-locked { overflow: hidden; }
     }
     /** Ersetzt Beträge und Stückzahlen im Ergebnis durch Platzhalter (Klick zeigt den Wert). */
     function maskAbsoluteAmounts(root) {
-      maskTableColumns(root);
+      maskAmountColumns(root);
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -842,7 +849,7 @@ body.scroll-locked { overflow: hidden; }
     }
     function setStatusText(t) {
       const s = byId('btnStatus'); if (s) s.textContent = t;
-      dom.loadingText.textContent = t;
+      dom.loadingStatusText.textContent = t;
     }
     /** Schaltet den Analyse-Ladezustand (Spinner, Statusmeldungen, Overlay im Ergebnisbereich). */
     function setAnalysisBusy(on, opts = {}) {
@@ -854,7 +861,7 @@ body.scroll-locked { overflow: hidden; }
         setStatusText(opts.text || 'Datei wird vorbereitet …');
         if (overlay) {
           dom.loadingState.classList.remove('hidden');
-          dom.emptyState.classList.add('hidden'); dom.analysisOutput.classList.add('hidden'); dom.resultActions.classList.add('hidden');
+          dom.emptyState.classList.add('hidden'); dom.analysisOutput.classList.add('hidden'); dom.resultActionButtons.classList.add('hidden');
           scrollResultIntoView();
           const steps = ['Datei wird vorbereitet …', 'Dokument wird gelesen …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
           let i = 0;
@@ -873,7 +880,7 @@ body.scroll-locked { overflow: hidden; }
     function restoreResultView() {
       const hasResult = Boolean(analysisMarkdown);
       dom.analysisOutput.classList.toggle('hidden', !hasResult);
-      dom.resultActions.classList.toggle('hidden', !hasResult);
+      dom.resultActionButtons.classList.toggle('hidden', !hasResult);
       dom.emptyState.classList.toggle('hidden', hasResult);
     }
 
@@ -1108,7 +1115,7 @@ body.scroll-locked { overflow: hidden; }
     dom.fundamentalsReloadButton.addEventListener('click', () => { dom.fundamentalsDialog.close(); startFundamentalsLoad(); });
     dom.fundamentalsResetButton.addEventListener('click', () => { fundamentals = null; writeStoredFundamentals(null); renderFundamentals(); dom.fundamentalsDialog.close(); });
 
-    function decorateTables(root) {
+    function enhanceResultTables(root) {
       root.querySelectorAll('table').forEach((table) => {
         const wrap = document.createElement('div');
         wrap.className = 'table-scroll';
@@ -1131,11 +1138,11 @@ body.scroll-locked { overflow: hidden; }
     function renderAnalysis(md) {
       const raw = marked.parse(md, { gfm: true, breaks: false });
       dom.analysisOutput.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
-      decorateTables(dom.analysisOutput);
-      if (dom.privacy.checked) maskAbsoluteAmounts(dom.analysisOutput);
+      enhanceResultTables(dom.analysisOutput);
+      if (dom.hideAmounts.checked) maskAbsoluteAmounts(dom.analysisOutput);
       enableTableSorting(dom.analysisOutput);
       dom.analysisOutput.classList.remove('hidden');
-      dom.resultActions.classList.remove('hidden');
+      dom.resultActionButtons.classList.remove('hidden');
       scrollResultIntoView();
     }
 
@@ -1183,7 +1190,7 @@ body.scroll-locked { overflow: hidden; }
     /* ---------- Ergebnis-Aktionen ---------- */
     dom.copyMarkdownButton.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(dom.privacy.checked ? maskAmountsInMarkdown(analysisMarkdown) : analysisMarkdown);
+        await navigator.clipboard.writeText(dom.hideAmounts.checked ? maskAmountsInMarkdown(analysisMarkdown) : analysisMarkdown);
         dom.copyMarkdownButton.textContent = 'Kopiert!';
       } catch {
         dom.copyMarkdownButton.textContent = 'Kopieren fehlgeschlagen';
@@ -1221,7 +1228,7 @@ body.scroll-locked { overflow: hidden; }
     rebuildSystemPrompt();
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('DOMContentLoaded', initializeApp);
 })();
 </script>
 
@@ -1293,8 +1300,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.1.1',
-  built: '2026-11-29T11:13:00+01:00'
+  number: '1.1.2',
+  built: '2026-11-29T19:22:00+01:00'
 };
 </script>
 </body>
