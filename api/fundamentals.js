@@ -1,5 +1,11 @@
-// Vercel Serverless Function (ES Module): ISIN -> Yahoo-Ticker -> Fundamentaldaten
-// Kein Gemini-Aufruf. Benötigt in package.json: { "type": "module" }
+// Vercel Serverless Function (ES Module): ISIN -> Yahoo-Symbol -> Fundamentaldaten. Kein Gemini-Aufruf.
+// Benötigt in package.json: { "type": "module" }
+//
+// Aufbau dieser Datei
+//   1. Konstanten und Yahoo-Zugriff   (Session mit Cookie/Crumb, fetchYahooJson)
+//   2. Abfragen                       (searchYahooSymbol, fetchQuoteSummary, fetchQuoteEndpoint, sumTrailingDividends)
+//   3. Pro-ISIN-Abläufe               (resolveIsin, fetchMetricsForSymbol, resolveAndFetchIsin)
+//   4. HTTP-Handler                   (Modi: "resolve", "details" und ohne mode = beides)
 
 export const maxDuration = 60;
 
@@ -7,15 +13,15 @@ export const config = {
   maxDuration: 60,
 };
 
-const UA =
+const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
-const MAX_ISINS = 60;
-const SUPPORTED_TYPES = ['EQUITY', 'ETF', 'MUTUALFUND']; // Aktien, ETFs und Fonds
-const CHUNK_SIZE = 5; // parallele Abfragen pro Runde, schont das Yahoo-Rate-Limit
+const ISIN_PATTERN = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
+const MAX_ITEMS_PER_REQUEST = 60;
+const SUPPORTED_QUOTE_TYPES = ['EQUITY', 'ETF', 'MUTUALFUND']; // Aktien, ETFs und Fonds
+const PARALLEL_REQUESTS = 5; // parallele Abfragen pro Runde, schont das Yahoo-Rate-Limit
 
 // Session (Cookie + Crumb) bleibt bei warmen Instanzen erhalten
-let session = null;
+let yahooSession = null;
 
 class YahooError extends Error {
   constructor(message, status) {
@@ -24,10 +30,10 @@ class YahooError extends Error {
   }
 }
 
-async function getSession(force = false) {
-  if (session && !force) return session;
+async function getYahooSession(force = false) {
+  if (yahooSession && !force) return yahooSession;
   try {
-    const r = await fetch('https://fc.yahoo.com', { headers: { 'User-Agent': UA }, redirect: 'manual' });
+    const r = await fetch('https://fc.yahoo.com', { headers: { 'User-Agent': BROWSER_USER_AGENT }, redirect: 'manual' });
     const setCookies =
       typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : [r.headers.get('set-cookie')];
     const cookie = setCookies
@@ -35,21 +41,21 @@ async function getSession(force = false) {
       .map((c) => c.split(';')[0])
       .join('; ');
     const cr = await fetch('https://query2.finance.yahoo.com/v1/test/getcrumb', {
-      headers: { 'User-Agent': UA, Cookie: cookie },
+      headers: { 'User-Agent': BROWSER_USER_AGENT, Cookie: cookie },
     });
     const crumb = cr.ok ? (await cr.text()).trim() : '';
-    session = { cookie, crumb: crumb && !crumb.includes('<') ? crumb : '' };
+    yahooSession = { cookie, crumb: crumb && !crumb.includes('<') ? crumb : '' };
   } catch {
-    session = { cookie: '', crumb: '' };
+    yahooSession = { cookie: '', crumb: '' };
   }
-  return session;
+  return yahooSession;
 }
 
-async function yahooGet(url, withSession = false) {
-  const headers = { 'User-Agent': UA, Accept: 'application/json' };
+async function fetchYahooJson(url, withSession = false) {
+  const headers = { 'User-Agent': BROWSER_USER_AGENT, Accept: 'application/json' };
   let finalUrl = url;
   if (withSession) {
-    const s = await getSession();
+    const s = await getYahooSession();
     if (s.cookie) headers.Cookie = s.cookie;
     if (s.crumb) finalUrl += `${url.includes('?') ? '&' : '?'}crumb=${encodeURIComponent(s.crumb)}`;
   }
@@ -60,16 +66,16 @@ async function yahooGet(url, withSession = false) {
   return res.json();
 }
 
-const raw = (v) => {
+const rawValue = (v) => {
   const x = v && typeof v === 'object' ? v.raw : v;
   return x === undefined || x === '' || (typeof x === 'number' && !Number.isFinite(x)) ? null : x;
 };
-const round = (v, digits = 2) => (typeof v === 'number' ? Math.round(v * 10 ** digits) / 10 ** digits : null);
+const roundTo = (v, digits = 2) => (typeof v === 'number' ? Math.round(v * 10 ** digits) / 10 ** digits : null);
 
 // Schritt A: ISIN -> Yahoo-Symbol
-async function resolveSymbol(isin) {
+async function searchYahooSymbol(isin) {
   const url = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(isin)}&quotesCount=1&newsCount=0`;
-  const data = await yahooGet(url);
+  const data = await fetchYahooJson(url);
   const q = data?.quotes?.[0];
   if (!q?.symbol) return null;
   return {
@@ -80,11 +86,11 @@ async function resolveSymbol(isin) {
 }
 
 // Schritt B1: quoteSummary
-async function fetchSummary(symbol) {
+async function fetchQuoteSummary(symbol) {
   const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(
     symbol
   )}?modules=summaryDetail,defaultKeyStatistics,price,financialData`;
-  const data = await yahooGet(url, true);
+  const data = await fetchYahooJson(url, true);
   const r = data?.quoteSummary?.result?.[0];
   if (!r) throw new YahooError('Keine Daten in quoteSummary', 404);
   const sd = r.summaryDetail || {};
@@ -92,50 +98,50 @@ async function fetchSummary(symbol) {
   const pr = r.price || {};
   const fd = r.financialData || {};
   // Aktien: dividendYield; Fonds/ETFs: häufig yield (summaryDetail oder defaultKeyStatistics)
-  const yieldFraction = raw(sd.dividendYield) ?? raw(sd.yield) ?? raw(ks.yield) ?? raw(sd.trailingAnnualDividendYield);
+  const yieldFraction = rawValue(sd.dividendYield) ?? rawValue(sd.yield) ?? rawValue(ks.yield) ?? rawValue(sd.trailingAnnualDividendYield);
   return {
     name: pr.longName || pr.shortName || null,
     quoteType: pr.quoteType || null,
     currency: pr.currency || sd.currency || null,
-    currentPrice: raw(pr.regularMarketPrice) ?? raw(fd.currentPrice),
-    trailingPE: raw(sd.trailingPE),
-    forwardPE: raw(sd.forwardPE) ?? raw(ks.forwardPE),
-    dividendYield: yieldFraction !== null ? round(yieldFraction * 100) : null,
-    trailingAnnualDividendRate: raw(sd.trailingAnnualDividendRate),
-    marketCap: raw(sd.marketCap) ?? raw(pr.marketCap),
-    fiftyTwoWeekHigh: raw(sd.fiftyTwoWeekHigh),
-    fiftyTwoWeekLow: raw(sd.fiftyTwoWeekLow),
-    targetMeanPrice: raw(fd.targetMeanPrice),
+    currentPrice: rawValue(pr.regularMarketPrice) ?? rawValue(fd.currentPrice),
+    trailingPE: rawValue(sd.trailingPE),
+    forwardPE: rawValue(sd.forwardPE) ?? rawValue(ks.forwardPE),
+    dividendYield: yieldFraction !== null ? roundTo(yieldFraction * 100) : null,
+    trailingAnnualDividendRate: rawValue(sd.trailingAnnualDividendRate),
+    marketCap: rawValue(sd.marketCap) ?? rawValue(pr.marketCap),
+    fiftyTwoWeekHigh: rawValue(sd.fiftyTwoWeekHigh),
+    fiftyTwoWeekLow: rawValue(sd.fiftyTwoWeekLow),
+    targetMeanPrice: rawValue(fd.targetMeanPrice),
     recommendationKey: fd.recommendationKey && fd.recommendationKey !== 'none' ? fd.recommendationKey : null,
   };
 }
 
 // Schritt B2 (Fallback): v7 quote
-async function fetchQuoteFallback(symbol) {
+async function fetchQuoteEndpoint(symbol) {
   const url = `https://query2.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbol)}`;
-  const data = await yahooGet(url, true);
+  const data = await fetchYahooJson(url, true);
   const q = data?.quoteResponse?.result?.[0];
   if (!q) throw new YahooError('Keine Daten in v7/quote', 404);
   // v7 liefert dividendYield bereits in Prozent
-  const yieldPct = raw(q.dividendYield) ?? (raw(q.trailingAnnualDividendYield) !== null ? raw(q.trailingAnnualDividendYield) * 100 : null);
+  const yieldPct = rawValue(q.dividendYield) ?? (rawValue(q.trailingAnnualDividendYield) !== null ? rawValue(q.trailingAnnualDividendYield) * 100 : null);
   return {
     name: q.longName || q.shortName || null,
     quoteType: q.quoteType || null,
     currency: q.currency || null,
-    currentPrice: raw(q.regularMarketPrice),
-    trailingPE: raw(q.trailingPE),
-    forwardPE: raw(q.forwardPE),
-    dividendYield: round(yieldPct),
-    trailingAnnualDividendRate: raw(q.trailingAnnualDividendRate),
-    marketCap: raw(q.marketCap),
-    fiftyTwoWeekHigh: raw(q.fiftyTwoWeekHigh),
-    fiftyTwoWeekLow: raw(q.fiftyTwoWeekLow),
-    targetMeanPrice: raw(q.targetMeanPrice),
+    currentPrice: rawValue(q.regularMarketPrice),
+    trailingPE: rawValue(q.trailingPE),
+    forwardPE: rawValue(q.forwardPE),
+    dividendYield: roundTo(yieldPct),
+    trailingAnnualDividendRate: rawValue(q.trailingAnnualDividendRate),
+    marketCap: rawValue(q.marketCap),
+    fiftyTwoWeekHigh: rawValue(q.fiftyTwoWeekHigh),
+    fiftyTwoWeekLow: rawValue(q.fiftyTwoWeekLow),
+    targetMeanPrice: rawValue(q.targetMeanPrice),
     recommendationKey: null,
   };
 }
 
-const emptyResult = (isin) => ({
+const createEmptyResult = (isin) => ({
   isin,
   status: 'ok',
   symbol: null,
@@ -155,20 +161,20 @@ const emptyResult = (isin) => ({
 });
 
 // Details zu einem bereits aufgelösten Symbol (ohne erneute Suche)
-async function fetchDetailsFor(item) {
+async function fetchMetricsForSymbol(item) {
   let details;
   try {
-    details = await fetchSummary(item.symbol);
+    details = await fetchQuoteSummary(item.symbol);
   } catch (err) {
     if (err.status === 429) throw err;
-    details = await fetchQuoteFallback(item.symbol);
+    details = await fetchQuoteEndpoint(item.symbol);
   }
   if (details.dividendYield === null && typeof details.currentPrice === 'number' && details.currentPrice > 0) {
     try {
-      const sum = await fetchTrailingDividends(item.symbol);
+      const sum = await sumTrailingDividends(item.symbol);
       if (sum !== null) {
-        details.dividendYield = round((sum / details.currentPrice) * 100);
-        if (details.trailingAnnualDividendRate === null) details.trailingAnnualDividendRate = round(sum, 4);
+        details.dividendYield = roundTo((sum / details.currentPrice) * 100);
+        if (details.trailingAnnualDividendRate === null) details.trailingAnnualDividendRate = roundTo(sum, 4);
       }
     } catch {
       // Fallback ist optional, Fehler hier lassen den Wert einfach leer
@@ -176,7 +182,7 @@ async function fetchDetailsFor(item) {
   }
 
   return {
-    ...emptyResult(item.isin),
+    ...createEmptyResult(item.isin),
     symbol: item.symbol,
     ...details,
     name: details.name || item.name || null,
@@ -185,17 +191,17 @@ async function fetchDetailsFor(item) {
 }
 
 // Nur Schritt A: ISIN -> Symbol, Name, Typ (EQUITY / ETF / ...)
-async function resolveOne(isin) {
-  const r = await resolveSymbol(isin);
+async function resolveIsin(isin) {
+  const r = await searchYahooSymbol(isin);
   return r ? { isin, status: 'ok', ...r } : { isin, status: 'not_found' };
 }
 
 // Beide Schritte (Kompatibilitätsmodus)
 // Fallback: Yahoo liefert für viele UCITS-ETFs/Fonds keine Rendite, aber die einzelnen Ausschüttungen.
 // Summe der Ausschüttungen der letzten 12 Monate (in der Handelswährung des Symbols)
-async function fetchTrailingDividends(symbol) {
+async function sumTrailingDividends(symbol) {
   const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1mo&events=div`;
-  const data = await yahooGet(url);
+  const data = await fetchYahooJson(url);
   const divs = data?.chart?.result?.[0]?.events?.dividends;
   if (!divs) return null;
   const cutoff = Date.now() / 1000 - 366 * 86400;
@@ -205,21 +211,21 @@ async function fetchTrailingDividends(symbol) {
   return sum > 0 ? sum : null;
 }
 
-async function fetchOne(isin) {
-  const r = await resolveSymbol(isin);
-  if (!r) return { ...emptyResult(isin), status: 'not_found' };
-  if (r.quoteType && !SUPPORTED_TYPES.includes(r.quoteType)) {
-    return { ...emptyResult(isin), status: 'skipped', symbol: r.symbol, name: r.name, quoteType: r.quoteType };
+async function resolveAndFetchIsin(isin) {
+  const r = await searchYahooSymbol(isin);
+  if (!r) return { ...createEmptyResult(isin), status: 'not_found' };
+  if (r.quoteType && !SUPPORTED_QUOTE_TYPES.includes(r.quoteType)) {
+    return { ...createEmptyResult(isin), status: 'skipped', symbol: r.symbol, name: r.name, quoteType: r.quoteType };
   }
-  return fetchDetailsFor({ isin, ...r });
+  return fetchMetricsForSymbol({ isin, ...r });
 }
 
 // Verarbeitet eine Liste in kleinen parallelen Gruppen; einzelne Fehler brechen nichts ab
-async function runChunked(list, worker, idOf) {
+async function processInParallelChunks(list, worker, idOf) {
   const results = [];
   let rateLimited = false;
-  for (let i = 0; i < list.length; i += CHUNK_SIZE) {
-    const chunk = list.slice(i, i + CHUNK_SIZE);
+  for (let i = 0; i < list.length; i += PARALLEL_REQUESTS) {
+    const chunk = list.slice(i, i + PARALLEL_REQUESTS);
     const settled = await Promise.allSettled(chunk.map(worker));
     settled.forEach((s, idx) => {
       if (s.status === 'fulfilled') {
@@ -238,10 +244,10 @@ async function runChunked(list, worker, idOf) {
   return { results, rateLimited };
 }
 
-const cleanIsins = (input) =>
-  [...new Set(input.map((i) => String(i).trim().toUpperCase()))].filter((i) => ISIN_RE.test(i));
+const normalizeIsins = (input) =>
+  [...new Set(input.map((i) => String(i).trim().toUpperCase()))].filter((i) => ISIN_PATTERN.test(i));
 
-const SYMBOL_RE = /^[A-Za-z0-9.\-=^]{1,24}$/;
+const SYMBOL_PATTERN = /^[A-Za-z0-9.\-=^]{1,24}$/;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -277,23 +283,23 @@ export default async function handler(req, res) {
         name: typeof it?.name === 'string' ? it.name.slice(0, 120) : null,
         quoteType: typeof it?.quoteType === 'string' ? it.quoteType.slice(0, 20) : null,
       }))
-      .filter((it) => ISIN_RE.test(it.isin) && SYMBOL_RE.test(it.symbol) && (!it.quoteType || SUPPORTED_TYPES.includes(it.quoteType)));
+      .filter((it) => ISIN_PATTERN.test(it.isin) && SYMBOL_PATTERN.test(it.symbol) && (!it.quoteType || SUPPORTED_QUOTE_TYPES.includes(it.quoteType)));
     if (list.length === 0) return res.status(400).json({ error: 'Keine gültigen Werte im Request.' });
-    worker = fetchDetailsFor;
+    worker = fetchMetricsForSymbol;
     idOf = (it) => it.isin;
   } else {
     const input = Array.isArray(body?.isins) ? body.isins : null;
     if (!input || input.length === 0) return res.status(400).json({ error: 'Es wurden keine ISINs übermittelt.' });
-    list = cleanIsins(input);
+    list = normalizeIsins(input);
     if (list.length === 0) return res.status(400).json({ error: 'Keine gültigen ISINs im Request.' });
-    worker = mode === 'resolve' ? resolveOne : fetchOne;
+    worker = mode === 'resolve' ? resolveIsin : resolveAndFetchIsin;
   }
 
-  if (list.length > MAX_ISINS) {
-    return res.status(400).json({ error: `Zu viele Werte in einer Anfrage (maximal ${MAX_ISINS}).` });
+  if (list.length > MAX_ITEMS_PER_REQUEST) {
+    return res.status(400).json({ error: `Zu viele Werte in einer Anfrage (maximal ${MAX_ITEMS_PER_REQUEST}).` });
   }
 
-  const { results, rateLimited } = await runChunked(list, worker, idOf);
+  const { results, rateLimited } = await processInParallelChunks(list, worker, idOf);
   const okCount = results.filter((r) => r.status === 'ok').length;
 
   if (okCount === 0 && rateLimited) {

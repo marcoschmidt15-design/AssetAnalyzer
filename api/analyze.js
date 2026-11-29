@@ -1,9 +1,11 @@
-// Vercel Serverless Function (ES Module)
+// Vercel Serverless Function (ES Module): sendet Dokument + System-Prompt an Gemini.
+//
+// Aufbau: Konstanten -> Aufbereitung der Fundamentaldaten für den Prompt -> HTTP-Handler (Validierung, Gemini-Aufruf).
 // Hinweis: Lege im Projekt-Root eine package.json mit { "type": "module" } an.
 
 const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen'];
 const DEFAULT_MODEL = 'gemini-3.8-flash';
-const ALLOWED_MIME = ['application/pdf', 'image/png', 'image/jpeg'];
+const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 // Vercel erlaubt ca. 4,5 MB Request-Body; Base64 ist ~33 % größer als die Originaldatei.
 const MAX_BASE64_LENGTH = 4.2 * 1024 * 1024;
 
@@ -13,7 +15,7 @@ export const config = {
   maxDuration: 60,
 };
 
-const FUND_FIELDS = [
+const FUNDAMENTALS_FIELDS = [
   'isin', 'symbol', 'name', 'quoteType', 'currency', 'currentPrice', 'trailingPE', 'forwardPE',
   'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow',
   'targetMeanPrice', 'recommendationKey',
@@ -27,7 +29,7 @@ function sanitizeFundamentals(input) {
     .slice(0, 80)
     .map((d) => {
       const out = {};
-      for (const key of FUND_FIELDS) {
+      for (const key of FUNDAMENTALS_FIELDS) {
         const v = d[key];
         out[key] = typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' ? v.slice(0, 80) : null;
       }
@@ -39,14 +41,14 @@ function sanitizeFundamentals(input) {
   return { stand, items };
 }
 
-function buildFundamentalsBlock(fund) {
+function buildFundamentalsPromptBlock(verifiedFundamentals) {
   return (
-    `VERIFIZIERTE FUNDAMENTALDATEN (Yahoo Finance Stand: ${fund.stand}): ` +
+    `VERIFIZIERTE FUNDAMENTALDATEN (Yahoo Finance Stand: ${verifiedFundamentals.stand}): ` +
     'Nutze für KGV, Dividendenrendite, aktuellen Kurs und 52-Wochen-Spanne zwingend die folgenden vorab abgerufenen ' +
     'Echtzeit-Daten statt eigener Schätzungen. Nur wenn ein Feld hier null ist oder eine Position fehlt, darfst du Werte annehmen oder schätzen und kennzeichnest sie mit ~. ' +
     'Hinweise: dividendYield ist in Prozent angegeben, Kurse und Dividenden je Aktie sind in der Währung des Feldes currency, ' +
     'trailingPE ist das aktuelle KGV, forwardPE das erwartete KGV. Ordne die Daten über die ISIN den Positionen im Dokument zu: ' +
-    JSON.stringify(fund.items)
+    JSON.stringify(verifiedFundamentals.items)
   );
 }
 
@@ -79,7 +81,7 @@ export default async function handler(req, res) {
   if (!fileBase64 || typeof fileBase64 !== 'string') {
     return res.status(400).json({ error: 'Es wurde keine Datei übermittelt.' });
   }
-  if (!ALLOWED_MIME.includes(mimeType)) {
+  if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
     return res.status(400).json({ error: 'Dateityp nicht unterstützt. Erlaubt sind PDF, PNG und JPG.' });
   }
   if (fileBase64.length > MAX_BASE64_LENGTH) {
@@ -89,11 +91,11 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Der System-Prompt ist leer.' });
   }
 
-  const fund = sanitizeFundamentals(fundamentalsData);
-  const finalSystemPrompt = fund ? `${systemPrompt}\n\n${buildFundamentalsBlock(fund)}` : systemPrompt;
+  const verifiedFundamentals = sanitizeFundamentals(fundamentalsData);
+  const systemPromptWithFundamentals = verifiedFundamentals ? `${systemPrompt}\n\n${buildFundamentalsPromptBlock(verifiedFundamentals)}` : systemPrompt;
 
-  const payload = {
-    systemInstruction: { parts: [{ text: finalSystemPrompt }] },
+  const geminiRequestBody = {
+    systemInstruction: { parts: [{ text: systemPromptWithFundamentals }] },
     contents: [
       {
         role: 'user',
@@ -110,14 +112,14 @@ export default async function handler(req, res) {
   };
 
   try {
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
-    const response = await fetch(geminiUrl, {
+    const geminiEndpointUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
+    const response = await fetch(geminiEndpointUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(geminiRequestBody),
     });
 
     const data = await response.json().catch(() => null);
