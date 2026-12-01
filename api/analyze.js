@@ -19,6 +19,9 @@ const FUNDAMENTALS_FIELDS = [
   'isin', 'symbol', 'name', 'quoteType', 'currency', 'currentPrice', 'trailingPE', 'forwardPE',
   'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow',
   'targetMeanPrice', 'recommendationKey',
+  'sector', 'industry', 'pegRatio', 'priceToBook', 'revenueGrowth', 'operatingMargins', 'profitMargins', 'returnOnEquity',
+  'debtToEquity', 'payoutRatio', 'beta', 'earningsGrowth', 'freeCashflow', 'enterpriseToEbitda', 'targetLowPrice',
+  'targetHighPrice', 'numberOfAnalystOpinions',
 ];
 
 // Übernimmt nur bekannte Felder mit einfachen Typen (keine freien Texte ins Prompt schleusen)
@@ -47,7 +50,7 @@ function buildFundamentalsPromptBlock(verifiedFundamentals) {
     'Nutze für KGV, Dividendenrendite, aktuellen Kurs und 52-Wochen-Spanne zwingend die folgenden vorab abgerufenen ' +
     'Echtzeit-Daten statt eigener Schätzungen. Nur wenn ein Feld hier null ist oder eine Position fehlt, darfst du Werte annehmen oder schätzen und kennzeichnest sie mit ~. ' +
     'Hinweise: dividendYield ist in Prozent angegeben, Kurse und Dividenden je Aktie sind in der Währung des Feldes currency, ' +
-    'trailingPE ist das aktuelle KGV, forwardPE das erwartete KGV. Ordne die Daten über die ISIN den Positionen im Dokument zu: ' +
+    'trailingPE ist das aktuelle KGV, forwardPE das erwartete KGV. Wachstumsraten, Margen, returnOnEquity, returnOnAssets und payoutRatio sind Dezimalbrüche (0,245 = 24,5 %), debtToEquity ist bereits in Prozent. Ordne die Daten über die ISIN den Positionen im Dokument zu: ' +
     JSON.stringify(verifiedFundamentals.items)
   );
 }

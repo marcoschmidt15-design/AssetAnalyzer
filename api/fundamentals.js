@@ -86,10 +86,75 @@ async function searchYahooSymbol(isin) {
 }
 
 // Schritt B1: quoteSummary
+// Zusätzliche Kennzahlen: Zielfeld -> Fundstellen in quoteSummary (die erste mit Wert gewinnt).
+// Werte bleiben unverändert (Dezimalbrüche bei Margen und Wachstum, Datumsangaben als Unix-Sekunden).
+const EXTRA_FIGURE_SOURCES = {
+  sector: ['assetProfile.sector'],
+  industry: ['assetProfile.industry'],
+  pegRatio: ['defaultKeyStatistics.pegRatio'],
+  priceToBook: ['defaultKeyStatistics.priceToBook'],
+  revenueGrowth: ['financialData.revenueGrowth'],
+  operatingMargins: ['financialData.operatingMargins'],
+  profitMargins: ['financialData.profitMargins'],
+  returnOnEquity: ['financialData.returnOnEquity'],
+  debtToEquity: ['financialData.debtToEquity'],
+  payoutRatio: ['summaryDetail.payoutRatio'],
+  previousClose: ['summaryDetail.previousClose', 'price.regularMarketPreviousClose'],
+  open: ['summaryDetail.open', 'price.regularMarketOpen'],
+  dayLow: ['summaryDetail.dayLow', 'price.regularMarketDayLow'],
+  dayHigh: ['summaryDetail.dayHigh', 'price.regularMarketDayHigh'],
+  fiftyDayAverage: ['summaryDetail.fiftyDayAverage'],
+  twoHundredDayAverage: ['summaryDetail.twoHundredDayAverage'],
+  regularMarketVolume: ['price.regularMarketVolume', 'summaryDetail.volume'],
+  averageVolume: ['summaryDetail.averageVolume'],
+  beta: ['summaryDetail.beta', 'defaultKeyStatistics.beta'],
+  enterpriseValue: ['defaultKeyStatistics.enterpriseValue'],
+  priceToSalesTrailing12Months: ['summaryDetail.priceToSalesTrailing12Months'],
+  enterpriseToRevenue: ['defaultKeyStatistics.enterpriseToRevenue'],
+  enterpriseToEbitda: ['defaultKeyStatistics.enterpriseToEbitda'],
+  totalRevenue: ['financialData.totalRevenue'],
+  revenuePerShare: ['financialData.revenuePerShare'],
+  grossMargins: ['financialData.grossMargins'],
+  ebitda: ['financialData.ebitda'],
+  netIncomeToCommon: ['defaultKeyStatistics.netIncomeToCommon'],
+  trailingEps: ['defaultKeyStatistics.trailingEps'],
+  forwardEps: ['defaultKeyStatistics.forwardEps'],
+  earningsGrowth: ['financialData.earningsGrowth'],
+  returnOnAssets: ['financialData.returnOnAssets'],
+  totalCash: ['financialData.totalCash'],
+  totalDebt: ['financialData.totalDebt'],
+  currentRatio: ['financialData.currentRatio'],
+  quickRatio: ['financialData.quickRatio'],
+  freeCashflow: ['financialData.freeCashflow'],
+  operatingCashflow: ['financialData.operatingCashflow'],
+  dividendRate: ['summaryDetail.dividendRate'],
+  exDividendDate: ['summaryDetail.exDividendDate', 'calendarEvents.exDividendDate'],
+  sharesOutstanding: ['defaultKeyStatistics.sharesOutstanding'],
+  floatShares: ['defaultKeyStatistics.floatShares'],
+  heldPercentInsiders: ['defaultKeyStatistics.heldPercentInsiders'],
+  heldPercentInstitutions: ['defaultKeyStatistics.heldPercentInstitutions'],
+  shortRatio: ['defaultKeyStatistics.shortRatio'],
+  shortPercentOfFloat: ['defaultKeyStatistics.shortPercentOfFloat'],
+  targetLowPrice: ['financialData.targetLowPrice'],
+  targetHighPrice: ['financialData.targetHighPrice'],
+  numberOfAnalystOpinions: ['financialData.numberOfAnalystOpinions'],
+  earningsDate: ['calendarEvents.earnings.earningsDate.0'],
+};
+
+/** Liest einen Pfad wie "financialData.revenueGrowth" aus den Yahoo-Modulen und entpackt { raw }-Werte. */
+function pickFirstValue(modules, paths) {
+  for (const path of paths) {
+    const value = path.split('.').reduce((node, part) => (node === undefined || node === null ? undefined : node[part]), modules);
+    const unwrapped = rawValue(value);
+    if (unwrapped !== null && unwrapped !== undefined) return typeof unwrapped === 'string' ? unwrapped.slice(0, 80) : unwrapped;
+  }
+  return null;
+}
+
 async function fetchQuoteSummary(symbol) {
   const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(
     symbol
-  )}?modules=summaryDetail,defaultKeyStatistics,price,financialData`;
+  )}?modules=summaryDetail,defaultKeyStatistics,price,financialData,assetProfile,calendarEvents`;
   const data = await fetchYahooJson(url, true);
   const r = data?.quoteSummary?.result?.[0];
   if (!r) throw new YahooError('Keine Daten in quoteSummary', 404);
@@ -97,9 +162,12 @@ async function fetchQuoteSummary(symbol) {
   const ks = r.defaultKeyStatistics || {};
   const pr = r.price || {};
   const fd = r.financialData || {};
+  const modules = { summaryDetail: sd, defaultKeyStatistics: ks, price: pr, financialData: fd, assetProfile: r.assetProfile || {}, calendarEvents: r.calendarEvents || {} };
+  const extraFigures = Object.fromEntries(Object.entries(EXTRA_FIGURE_SOURCES).map(([field, paths]) => [field, pickFirstValue(modules, paths)]));
   // Aktien: dividendYield; Fonds/ETFs: häufig yield (summaryDetail oder defaultKeyStatistics)
   const yieldFraction = rawValue(sd.dividendYield) ?? rawValue(sd.yield) ?? rawValue(ks.yield) ?? rawValue(sd.trailingAnnualDividendYield);
   return {
+    ...extraFigures,
     name: pr.longName || pr.shortName || null,
     quoteType: pr.quoteType || null,
     currency: pr.currency || sd.currency || null,
@@ -125,6 +193,20 @@ async function fetchQuoteEndpoint(symbol) {
   // v7 liefert dividendYield bereits in Prozent
   const yieldPct = rawValue(q.dividendYield) ?? (rawValue(q.trailingAnnualDividendYield) !== null ? rawValue(q.trailingAnnualDividendYield) * 100 : null);
   return {
+    previousClose: rawValue(q.regularMarketPreviousClose),
+    open: rawValue(q.regularMarketOpen),
+    dayLow: rawValue(q.regularMarketDayLow),
+    dayHigh: rawValue(q.regularMarketDayHigh),
+    fiftyDayAverage: rawValue(q.fiftyDayAverage),
+    twoHundredDayAverage: rawValue(q.twoHundredDayAverage),
+    regularMarketVolume: rawValue(q.regularMarketVolume),
+    averageVolume: rawValue(q.averageDailyVolume3Month),
+    priceToBook: rawValue(q.priceToBook),
+    trailingEps: rawValue(q.epsTrailingTwelveMonths),
+    forwardEps: rawValue(q.epsForward),
+    dividendRate: rawValue(q.dividendRate),
+    sharesOutstanding: rawValue(q.sharesOutstanding),
+    earningsDate: rawValue(q.earningsTimestamp),
     name: q.longName || q.shortName || null,
     quoteType: q.quoteType || null,
     currency: q.currency || null,
@@ -141,23 +223,11 @@ async function fetchQuoteEndpoint(symbol) {
   };
 }
 
+const BASE_RESULT_FIELDS = ['symbol', 'name', 'quoteType', 'currency', 'currentPrice', 'trailingPE', 'forwardPE', 'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow', 'targetMeanPrice', 'recommendationKey'];
 const createEmptyResult = (isin) => ({
   isin,
   status: 'ok',
-  symbol: null,
-  name: null,
-  quoteType: null,
-  currency: null,
-  currentPrice: null,
-  trailingPE: null,
-  forwardPE: null,
-  dividendYield: null,
-  trailingAnnualDividendRate: null,
-  marketCap: null,
-  fiftyTwoWeekHigh: null,
-  fiftyTwoWeekLow: null,
-  targetMeanPrice: null,
-  recommendationKey: null,
+  ...Object.fromEntries([...BASE_RESULT_FIELDS, ...Object.keys(EXTRA_FIGURE_SOURCES)].map((field) => [field, null])),
 });
 
 // Details zu einem bereits aufgelösten Symbol (ohne erneute Suche)
