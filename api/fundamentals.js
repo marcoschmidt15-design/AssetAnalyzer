@@ -151,10 +151,36 @@ function pickFirstValue(modules, paths) {
   return null;
 }
 
+/** Durchschnittliche Umsatzschätzung der Analysten für das nächste Geschäftsjahr (Periode "+1y"); sonst null. */
+function findNextYearRevenueEstimate(earningsTrend) {
+  const entry = (earningsTrend?.trend || []).find((item) => item?.period === '+1y');
+  const value = rawValue(entry?.revenueEstimate?.avg);
+  return typeof value === 'number' ? value : null;
+}
+
+/** Umsatz und EBIT der letzten drei Geschäftsjahre aus Yahoos Zeitreihen-Endpoint (älteste zuerst); leere Reihen ergeben null. */
+async function fetchAnnualHistory(symbol) {
+  const now = Math.floor(Date.now() / 1000);
+  const url = `https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(symbol)}?type=annualTotalRevenue,annualEBIT&merge=false&padTimeSeries=true&period1=${now - 6 * 365 * 86400}&period2=${now}`;
+  const data = await fetchYahooJson(url, true);
+  const results = data?.timeseries?.result || [];
+  const readSeries = (type) => {
+    const node = results.find((item) => item?.meta?.type?.[0] === type);
+    const entries = Array.isArray(node?.[type]) ? node[type] : [];
+    const series = entries
+      .filter((entry) => entry?.asOfDate && typeof entry?.reportedValue?.raw === 'number')
+      .map((entry) => ({ year: Number(String(entry.asOfDate).slice(0, 4)), value: entry.reportedValue.raw }))
+      .sort((a, b) => a.year - b.year)
+      .slice(-3);
+    return series.length > 0 ? series : null;
+  };
+  return { revenueHistory: readSeries('annualTotalRevenue'), ebitHistory: readSeries('annualEBIT') };
+}
+
 async function fetchQuoteSummary(symbol) {
   const url = `https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(
     symbol
-  )}?modules=summaryDetail,defaultKeyStatistics,price,financialData,assetProfile,calendarEvents`;
+  )}?modules=summaryDetail,defaultKeyStatistics,price,financialData,assetProfile,calendarEvents,earningsTrend`;
   const data = await fetchYahooJson(url, true);
   const r = data?.quoteSummary?.result?.[0];
   if (!r) throw new YahooError('Keine Daten in quoteSummary', 404);
@@ -162,12 +188,13 @@ async function fetchQuoteSummary(symbol) {
   const ks = r.defaultKeyStatistics || {};
   const pr = r.price || {};
   const fd = r.financialData || {};
-  const modules = { summaryDetail: sd, defaultKeyStatistics: ks, price: pr, financialData: fd, assetProfile: r.assetProfile || {}, calendarEvents: r.calendarEvents || {} };
+  const modules = { summaryDetail: sd, defaultKeyStatistics: ks, price: pr, financialData: fd, assetProfile: r.assetProfile || {}, calendarEvents: r.calendarEvents || {}, earningsTrend: r.earningsTrend || {} };
   const extraFigures = Object.fromEntries(Object.entries(EXTRA_FIGURE_SOURCES).map(([field, paths]) => [field, pickFirstValue(modules, paths)]));
   // Aktien: dividendYield; Fonds/ETFs: häufig yield (summaryDetail oder defaultKeyStatistics)
   const yieldFraction = rawValue(sd.dividendYield) ?? rawValue(sd.yield) ?? rawValue(ks.yield) ?? rawValue(sd.trailingAnnualDividendYield);
   return {
     ...extraFigures,
+    revenueEstimateNextYear: findNextYearRevenueEstimate(r.earningsTrend),
     name: pr.longName || pr.shortName || null,
     quoteType: pr.quoteType || null,
     currency: pr.currency || sd.currency || null,
@@ -227,7 +254,7 @@ const BASE_RESULT_FIELDS = ['symbol', 'name', 'quoteType', 'currency', 'currentP
 const createEmptyResult = (isin) => ({
   isin,
   status: 'ok',
-  ...Object.fromEntries([...BASE_RESULT_FIELDS, ...Object.keys(EXTRA_FIGURE_SOURCES)].map((field) => [field, null])),
+  ...Object.fromEntries([...BASE_RESULT_FIELDS, ...Object.keys(EXTRA_FIGURE_SOURCES), 'revenueHistory', 'ebitHistory', 'revenueEstimateNextYear'].map((field) => [field, null])),
 });
 
 // Details zu einem bereits aufgelösten Symbol (ohne erneute Suche)
@@ -248,6 +275,15 @@ async function fetchMetricsForSymbol(item) {
       }
     } catch {
       // Fallback ist optional, Fehler hier lassen den Wert einfach leer
+    }
+  }
+
+  // Umsatz und EBIT der letzten Jahre gibt es nur bei Aktien; Fehler hier lassen die Spalten einfach leer
+  if ((details.quoteType || item.quoteType) === 'EQUITY') {
+    try {
+      Object.assign(details, await fetchAnnualHistory(item.symbol));
+    } catch (err) {
+      if (err.status === 429) throw err;
     }
   }
 
