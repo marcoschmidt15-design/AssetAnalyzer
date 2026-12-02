@@ -247,11 +247,34 @@ button { font-family: inherit; cursor: pointer; }
 .btn-primary:disabled { background: #FDBA74; }
 
 /* Fundamentaldaten: weitere Kennzahlen */
-.fundamentals-details-bar { position: sticky; left: 0; width: fit-content; padding: 16px 18px; }
-.fundamentals-details { padding-bottom: 20px; }
-.fundamentals-group { margin-top: 8px; }
-.fundamentals-group h3 { position: sticky; left: 0; width: fit-content; margin: 18px 18px 10px; font-size: 14px; font-weight: 600; }
 .fundamentals-table td.is-missing, .is-missing { color: var(--muted); }
+
+/* Fundamentaldaten: eine Tabelle, Spalten nach Kategorien farblich getrennt */
+.fundamentals-table thead th.category-head { top: 0; height: 34px; padding: 0 14px; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #334155; white-space: nowrap; border-left: 2px solid #fff; }
+.fundamentals-table thead tr:nth-child(2) th { top: 34px; }
+.fundamentals-table th.cat-start, .fundamentals-table td.cat-start { border-left: 2px solid #CBD5E1; }
+.fundamentals-table tbody tr:nth-child(even) td { background-image: linear-gradient(rgba(15, 23, 42, .035), rgba(15, 23, 42, .035)); }
+.fundamentals-table thead tr:nth-child(2) th:first-child, .fundamentals-table tbody td:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
+.fundamentals-table thead tr:nth-child(2) th:first-child { z-index: 4; }
+.fundamentals-table th.num, .fundamentals-table td.num { min-width: 110px; }
+/* Trendpfeil: waagerecht = stetig, steiler = stärkeres Wachstum */
+.trend-arrow { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12.5px; }
+.trend-arrow svg { width: 24px; height: 24px; flex: none; transition: transform .2s; }
+.trend-arrow.is-up { color: #16A34A; }
+.trend-arrow.is-down { color: #DC2626; }
+.trend-arrow.is-steady { color: #64748B; }
+/* Kursbereiche: Marker für den Kurs, Strich für das Ø-Kursziel */
+.range-mark { position: absolute; top: -2px; width: 2px; height: 10px; margin-left: -1px; background: #64748B; }
+.range-marker.is-outside { background: #DC2626; }
+.fundamentals-table td.range-cell { min-width: 170px; }
+/* Überschriften der Module in der Analyse */
+.analysis-content h2 { margin: 44px 0 16px; padding: 10px 14px 10px 16px; font-size: 22px; font-weight: 700; color: var(--accent-dark); background: var(--accent-soft); border: 0; border-left: 5px solid var(--accent); border-radius: 0 8px 8px 0; }
+.analysis-content h2:first-child { margin-top: 0; }
+.analysis-content h3 { margin: 26px 0 8px; font-size: 16px; font-weight: 700; }
+
+/* Modul-Überschriften und Abschlussabschnitte der Analyse */
+.analysis-content h2.module-heading { margin-top: 42px; padding: 10px 0 10px 14px; border-top: 0; border-left: 5px solid var(--accent); background: linear-gradient(90deg, var(--accent-soft), transparent 75%); color: var(--accent-dark); font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.analysis-content h3.takeaway-heading { display: inline-block; margin: 22px 0 8px; padding: 3px 12px; border: 1px solid #BFDBFE; border-radius: 999px; background: var(--accent-soft); color: var(--accent-dark); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 
 /* ---------- Responsive & Vollbild ---------- */
 html { -webkit-text-size-adjust: 100%; }
@@ -302,7 +325,7 @@ body.scroll-locked { overflow: hidden; }
   .empty, .loading-state { padding: 32px 16px; }
   .analysis-content { padding: 18px 14px 28px; font-size: 15px; line-height: 1.6; }
   .analysis-content h1 { font-size: 22px; }
-  .analysis-content h2 { font-size: 19px; margin-top: 32px; padding-top: 20px; }
+  .analysis-content h2 { font-size: 19px; margin-top: 30px; }
   .analysis-content h3 { font-size: 16px; }
   .analysis-content p, .analysis-content li { max-width: none; }
   .analysis-content table { font-size: 13.5px; }
@@ -457,11 +480,9 @@ body.scroll-locked { overflow: hidden; }
     </div>
     <div class="fundamentals-scroll">
       <table class="fundamentals-table">
-        <thead><tr id="fundamentalsHeaderRow"></tr></thead>
+        <thead><tr id="fundamentalsCategoryRow"></tr><tr id="fundamentalsHeaderRow"></tr></thead>
         <tbody id="fundamentalsTableBody"></tbody>
       </table>
-      <div class="fundamentals-details-bar"><button class="btn-secondary" id="fundamentalsDetailsToggle" type="button" aria-expanded="false" aria-controls="fundamentalsDetails">Alle weiteren Kennzahlen anzeigen</button></div>
-      <div class="fundamentals-details hidden" id="fundamentalsDetails"></div>
     </div>
     <div class="fundamentals-dialog-foot">
       <span id="fundamentalsTimestamp"></span>
@@ -575,7 +596,7 @@ body.scroll-locked { overflow: hidden; }
       return parseValue(cellText(cell));
     }
     Array.prototype.forEach.call(root.querySelectorAll('table'), function (table) {
-      var head = table.tHead ? table.tHead.rows[0] : null;
+      var head = table.tHead ? table.tHead.rows[table.tHead.rows.length - 1] : null;
       if (!head || !table.tBodies.length) return;
       var body = table.tBodies[0];
       var ths = Array.prototype.slice.call(head.cells);
@@ -743,10 +764,15 @@ body.scroll-locked { overflow: hidden; }
       host.parentNode.insertBefore(figure, host);
     });
   }
+  // Farben der Kategorien in der Fundamentaldaten-Tabelle: [Kopfzeile, Zellen]
+  const FUNDAMENTALS_CATEGORY_COLORS = [['#E2E8F0', '#F8FAFC'], ['#DBEAFE', '#F4F8FF'], ['#EDE9FE', '#F8F6FF'], ['#DCFCE7', '#F3FCF6'], ['#CCFBF1', '#F1FDFA'], ['#E0E7FF', '#F5F7FF'], ['#ECFCCB', '#F8FEEA'], ['#E0F2FE', '#F2FAFE']];
+  /** CSS-Regeln für die Kategoriefarben; die Selektoren unterscheiden sich zwischen Seite und Export. */
+  const buildCategoryCss = (headSelector, cellSelector) => FUNDAMENTALS_CATEGORY_COLORS.map(([head, cell], index) => headSelector + '.cat-' + index + '{background:' + head + '}' + cellSelector + '.cat-' + index + '{background-color:' + cell + '}').join('');
+  const EXPORT_CATEGORY_STYLES = '.category-head{text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#334155;white-space:nowrap}.cat-start{border-left:2px solid #CBD5E1}.trend-arrow{white-space:nowrap}';
   const EXPORT_STYLESHEET = "body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;background:#F8FAFC;color:#0F172A;margin:0;padding:32px;line-height:1.55;font-size:14px}" +
     '.wrap{max-width:1200px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:32px 40px}' +
     'h1{font-size:24px;margin:0 0 4px}.meta{color:#64748B;font-size:12px;margin:0 0 24px}' +
-    'h2{font-size:19px;margin:36px 0 12px;padding-top:22px;border-top:1px solid #E2E8F0}h3{font-size:15px;margin:24px 0 8px}' +
+    'h2{font-size:21px;margin:36px 0 14px;padding:10px 14px 10px 16px;color:#1D4ED8;background:#EFF6FF;border-left:5px solid #2563EB;border-radius:0 8px 8px 0}h3{font-size:16px;margin:24px 0 8px}' +
     'p,li{max-width:80ch}.table-scroll{overflow-x:auto;border:1px solid #E2E8F0;border-radius:10px;margin:0 0 20px}' +
     'table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}' +
     'th{text-align:left;background:#F1F5F9;padding:10px 14px;white-space:nowrap;border-bottom:1px solid #E2E8F0}' +
@@ -760,10 +786,11 @@ body.scroll-locked { overflow: hidden; }
     '.isin-chip{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;color:#1D4ED8;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;padding:0 5px;cursor:copy}.isin-chip.copied::after{content:" ✓ kopiert";color:#15803D}' +
     '.dist-chart{display:flex;align-items:center;gap:24px;margin:0 0 20px;padding:16px;border:1px solid #E2E8F0;border-radius:10px}.dist-chart svg{width:150px;height:150px;flex:none}.dist-title{margin:0 0 8px;font-weight:600}.dist-legend{list-style:none;margin:0;padding:0;display:grid;gap:6px}.dist-legend li{display:flex;align-items:center;gap:8px;font-size:13px}.dist-swatch{width:10px;height:10px;border-radius:2px;flex:none}.dist-value{margin-left:auto;font-weight:600}' +
     '.is-missing{color:#94A3B8}' +
+    'h2.module-heading{margin-top:36px;padding:10px 0 10px 14px;border-top:0;border-left:5px solid #2563EB;background:#EFF6FF;color:#1D4ED8;font-size:24px;font-weight:800}h3.takeaway-heading{display:inline-block;margin:22px 0 8px;padding:3px 12px;border:1px solid #BFDBFE;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}' +
     '@media print{body{background:#FFFFFF;padding:0}.wrap{border:none;padding:0}.table-scroll{overflow:visible}}';
   /** Baut ein eigenständiges HTML-Dokument (inkl. Styles und Sortier-Skript) für den Export. */
   function buildStandaloneHtml(title, meta, bodyHtml) {
-    return '<!DOCTYPE html>\n<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escapeHtml(title) + '</title><style>' + EXPORT_STYLESHEET + '</style></head><body><div class="wrap"><h1>' + escapeHtml(title) + '</h1><p class="meta">' + escapeHtml(meta) + '</p>' + bodyHtml + '</div><script>(' + enableTableSorting.toString() + ')(document);(' + makeIsinsCopyable.toString() + ')(document);<\/script></body></html>';
+    return '<!DOCTYPE html>\n<html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escapeHtml(title) + '</title><style>' + EXPORT_STYLESHEET + buildCategoryCss('thead th', 'tbody tr td') + EXPORT_CATEGORY_STYLES + '</style></head><body><div class="wrap"><h1>' + escapeHtml(title) + '</h1><p class="meta">' + escapeHtml(meta) + '</p>' + bodyHtml + '</div><script>(' + enableTableSorting.toString() + ')(document);(' + makeIsinsCopyable.toString() + ')(document);<\/script></body></html>';
   }
   /** Startet den Download einer HTML-Datei im Browser. */
   function downloadHtmlFile(filename, html) {
@@ -816,6 +843,9 @@ body.scroll-locked { overflow: hidden; }
   }
 
   function initializeApp() {
+    const categoryStyles = document.createElement('style');
+    categoryStyles.textContent = buildCategoryCss('.fundamentals-table thead th', '.fundamentals-table tbody tr td');
+    document.head.appendChild(categoryStyles);
     try { localStorage.removeItem(LEGACY_FUNDAMENTALS_STORAGE_KEY); } catch { /* Speicher nicht verfügbar */ }
     const dom = {
       dropzone: byId('dropzone'), fileInput: byId('fileInput'), fileRow: byId('fileRow'),
@@ -824,12 +854,12 @@ body.scroll-locked { overflow: hidden; }
       emptyState: byId('emptyState'), loadingState: byId('loadingState'), loadingStatusText: byId('loadingStatusText'),
       analysisOutput: byId('analysisOutput'), resultActionButtons: byId('resultActionButtons'),
       copyMarkdownButton: byId('copyMarkdownButton'), exportAnalysisButton: byId('exportAnalysisButton'), fullscreenButton: byId('fullscreenButton'),
-      fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
+      fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
       drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
       badge: byId('activeModuleBadge'),
       fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsCloseButton: byId('fundamentalsCloseButton'), fundamentalsReloadButton: byId('fundamentalsReloadButton'), fundamentalsSummary: byId('fundamentalsSummary'),
       fundamentalsTableBody: byId('fundamentalsTableBody'),
-      fundamentalsDetails: byId('fundamentalsDetails'), fundamentalsDetailsToggle: byId('fundamentalsDetailsToggle'), fundamentalsTimestamp: byId('fundamentalsTimestamp'), fundamentalsResetButton: byId('fundamentalsResetButton'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
+      fundamentalsTimestamp: byId('fundamentalsTimestamp'), fundamentalsResetButton: byId('fundamentalsResetButton'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
     };
     const moduleCheckboxes = Array.from(document.querySelectorAll('input[data-module]'));
 
@@ -837,7 +867,7 @@ body.scroll-locked { overflow: hidden; }
     /** Setzt den System-Prompt aus Basis-Prompt, aktiven Modulen, Zusatzanweisungen und Datenschutz-Zusatz zusammen. */
     function composeSystemPrompt() {
       const active = MODULE_ORDER.filter((key) => moduleCheckboxes.find((c) => c.dataset.module === key).checked);
-      const parts = [PROMPT_CONFIG.base, PROMPT_CONFIG.writingStyle].concat(active.map((k) => PROMPT_CONFIG.modules[k]));
+      const parts = [PROMPT_CONFIG.base, PROMPT_CONFIG.writingStyle].concat(active.map((k) => PROMPT_CONFIG.modules[k] + '\n' + PROMPT_CONFIG.moduleClosing.replace('{NAME}', PROMPT_CONFIG.moduleTitles[k])));
       const extra = dom.extra.value.trim();
       if (extra) parts.push('[ZUSÄTZLICHE ANWEISUNGEN DES NUTZERS]\n' + extra);
       if (dom.hideAmounts.checked) parts.push(PROMPT_CONFIG.privacy);
@@ -1100,63 +1130,132 @@ body.scroll-locked { overflow: hidden; }
         text: (d) => (isLoaded(d) ? VALUE_FORMATTERS[kind](d[key], d) : null),
       };
     }
-    // Haupttabelle: Reihenfolge der Spalten
-    const FUNDAMENTALS_COLUMNS = [
-      { key: 'name', label: 'Unternehmen', sort: (d) => String(getSecurityName(d)).toLowerCase(), text: getSecurityName },
-      { key: 'isin', label: 'ISIN', sort: (d) => d.isin, text: (d) => d.isin },
-      { key: 'sector', label: 'Sektor / Branche', sort: (d) => (isLoaded(d) && d.sector ? String(d.sector).toLowerCase() : null), text: (d) => (isLoaded(d) ? ([d.sector, d.industry].filter(Boolean).join(' · ') || null) : null) },
-      { ...makeFieldColumn('currentPrice', 'Kurs', 'money') },
-      makeFieldColumn('marketCap', 'Marktkapitalisierung', 'bigMoney'),
-      { key: 'pe', label: 'KGV hist. / erw.', num: true, sort: (d) => (isNumber(d.trailingPE) ? d.trailingPE : null), text: (d) => (isLoaded(d) ? joinPair(formatDecimal(d.trailingPE, 1), formatDecimal(d.forwardPE, 1)) : null) },
-      makeFieldColumn('pegRatio', 'PEG-Ratio', 'ratio'),
-      makeFieldColumn('priceToBook', 'KBV', 'ratio'),
-      makeFieldColumn('revenueGrowth', 'Umsatzwachstum (YoY)', 'percent'),
-      makeFieldColumn('operatingMargins', 'Operative Marge', 'percent'),
-      makeFieldColumn('profitMargins', 'Nettogewinnmarge', 'percent'),
-      makeFieldColumn('returnOnEquity', 'Eigenkapitalrendite (ROE)', 'percent'),
-      makeFieldColumn('debtToEquity', 'Verschuldung (D/E)', 'percentPoints'),
-      { key: 'yield', label: 'Div.-Rendite / Payout', num: true, sort: (d) => (isNumber(d.dividendYield) ? d.dividendYield : null), text: (d) => (isLoaded(d) ? joinPair(formatPercentPoints(d.dividendYield, 2), formatPercentFraction(d.payoutRatio, 1)) : null) },
-    ];
-    // Weitere Kennzahlen, gruppiert; erscheinen nach Klick auf „Alle weiteren Kennzahlen anzeigen“
-    const FUNDAMENTALS_DETAIL_GROUPS = [
-      { title: 'Kursdaten & Handelsvolumen', columns: [
+    // ---- Spalten der Fundamentaldaten: eine Tabelle, nach Kategorien gegliedert (jede Kategorie hat eine eigene Farbe) ----
+    /** Eintrag einer Jahresreihe (0 = letztes Geschäftsjahr, 1 = Vorjahr, …); null, wenn nicht vorhanden. */
+    const getSeriesEntry = (d, seriesKey, offsetFromEnd) => (isLoaded(d) && Array.isArray(d[seriesKey]) ? d[seriesKey][d[seriesKey].length - 1 - offsetFromEnd] || null : null);
+    /** Spalte für einen Wert aus einer Jahresreihe (Umsatz oder EBIT) mit Geschäftsjahr als zweiter Zeile. */
+    function makeHistoryColumn(seriesKey, offsetFromEnd, label) {
+      const entryOf = (d) => getSeriesEntry(d, seriesKey, offsetFromEnd);
+      return {
+        key: seriesKey + offsetFromEnd, label, num: true,
+        sort: (d) => { const entry = entryOf(d); return entry && isNumber(entry.value) ? entry.value : null; },
+        text: (d) => { const entry = entryOf(d); return entry && isNumber(entry.value) ? formatCompact(entry.value, d.currency) : null; },
+        render: (td, d, text) => {
+          td.textContent = text;
+          const entry = entryOf(d);
+          if (entry && entry.year) { const year = document.createElement('div'); year.className = 'fundamentals-sub'; year.textContent = 'GJ ' + entry.year; td.append(year); }
+        },
+      };
+    }
+    /** Durchschnittliches Wachstum pro Jahr aus einer Jahresreihe (plus optionaler Schätzung fürs Folgejahr); null bei zu wenig Daten. */
+    function computeAnnualGrowth(series, estimate) {
+      const values = (Array.isArray(series) ? series.map((entry) => entry.value) : []).filter(isNumber);
+      if (isNumber(estimate)) values.push(estimate);
+      if (values.length < 2) return null;
+      const first = values[0], last = values[values.length - 1], periods = values.length - 1;
+      return first > 0 && last > 0 ? Math.pow(last / first, 1 / periods) - 1 : (last - first) / Math.abs(first || 1) / periods;
+    }
+    const STEADY_GROWTH_LIMIT = 0.015; // unter 1,5 % pro Jahr gilt der Verlauf als stetig
+    const DEGREES_PER_PERCENT = 3;     // je 1 % Wachstum pro Jahr neigt sich der Pfeil um 3°
+    const MAX_ARROW_ANGLE = 75;        // steilster Pfeil
+    const getArrowAngle = (growth) => (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 0 : Math.max(-MAX_ARROW_ANGLE, Math.min(MAX_ARROW_ANGLE, growth * 100 * DEGREES_PER_PERCENT)));
+    const describeTrend = (growth) => (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 'stetig' : growth > 0 ? 'steigt' : 'sinkt') + ' (' + (growth > 0 ? '+' : '') + formatPercentFraction(growth, 1) + ' p. a.)';
+    /** Zeichnet einen Pfeil: waagerecht = stetig, je steiler nach oben, desto stärker das Wachstum. */
+    function renderTrendArrow(td, growth, text) {
+      const wrapper = document.createElement('span');
+      wrapper.className = 'trend-arrow ' + (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 'is-steady' : growth > 0 ? 'is-up' : 'is-down');
+      wrapper.title = text;
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNamespace, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.transform = 'rotate(' + (-getArrowAngle(growth)) + 'deg)';
+      const path = document.createElementNS(svgNamespace, 'path');
+      [['d', 'M3 12h16M13 5l7 7-7 7'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2.4], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']].forEach(([name, value]) => path.setAttribute(name, value));
+      svg.appendChild(path);
+      const label = document.createElement('span');
+      label.textContent = text;
+      wrapper.append(svg, label);
+      td.appendChild(wrapper);
+    }
+    /** Spalte mit Trendpfeil; Grundlage ist eine Jahresreihe, optional plus Schätzung fürs Folgejahr. */
+    function makeTrendColumn(key, label, seriesKey, estimateKey) {
+      const growthOf = (d) => (isLoaded(d) ? computeAnnualGrowth(d[seriesKey], estimateKey ? d[estimateKey] : null) : null);
+      return {
+        key, label, num: false,
+        sort: (d) => growthOf(d),
+        text: (d) => { const growth = growthOf(d); return growth === null ? null : describeTrend(growth); },
+        render: (td, d, text) => renderTrendArrow(td, growthOf(d), text),
+      };
+    }
+    const fieldText = (kind, field) => (d) => (isLoaded(d) ? VALUE_FORMATTERS[kind](d[field], d) : null);
+
+    const FUNDAMENTALS_CATEGORIES = [
+      { title: 'Unternehmen', columns: [
+        { key: 'name', label: 'Unternehmen', sort: (d) => String(getSecurityName(d)).toLowerCase(), text: getSecurityName },
+        { key: 'isin', label: 'ISIN', sort: (d) => d.isin, text: (d) => d.isin },
+        { key: 'sector', label: 'Sektor / Branche', sort: (d) => (isLoaded(d) && d.sector ? String(d.sector).toLowerCase() : null), text: (d) => (isLoaded(d) ? ([d.sector, d.industry].filter(Boolean).join(' · ') || null) : null) },
+      ] },
+      { title: 'Kurs & Handel', columns: [
+        makeFieldColumn('currentPrice', 'Kurs', 'money'), makeFieldColumn('marketCap', 'Marktkapitalisierung', 'bigMoney'),
         makeFieldColumn('previousClose', 'Vortagesschluss', 'money'), makeFieldColumn('open', 'Eröffnung', 'money'),
         makeFieldColumn('dayLow', 'Tagestief', 'money'), makeFieldColumn('dayHigh', 'Tageshoch', 'money'),
         makeFieldColumn('fiftyTwoWeekLow', 'Tief 52 Wochen', 'money'), makeFieldColumn('fiftyTwoWeekHigh', 'Hoch 52 Wochen', 'money'),
-        { key: 'range', label: '52-Wochen-Spanne', num: true, sort: (d) => (isNumber(d.fiftyTwoWeekHigh) ? d.fiftyTwoWeekHigh : null), text: (d) => (isLoaded(d) && isNumber(d.fiftyTwoWeekLow) && isNumber(d.fiftyTwoWeekHigh) ? formatNumber(d.fiftyTwoWeekLow) + ' – ' + formatNumber(d.fiftyTwoWeekHigh) : null) },
+        { key: 'range', label: '52-Wochen-Spanne', num: true, sort: (d) => (isNumber(d.fiftyTwoWeekHigh) ? d.fiftyTwoWeekHigh : null),
+          text: (d) => (isLoaded(d) && isNumber(d.fiftyTwoWeekLow) && isNumber(d.fiftyTwoWeekHigh) ? formatNumber(d.fiftyTwoWeekLow) + ' – ' + formatNumber(d.fiftyTwoWeekHigh) : null),
+          render: (td, d) => renderPriceRange(td, { low: d.fiftyTwoWeekLow, high: d.fiftyTwoWeekHigh, price: d.currentPrice, priceLabel: 'Kurs' }) },
         makeFieldColumn('fiftyDayAverage', '50-Tage-Schnitt', 'money'), makeFieldColumn('twoHundredDayAverage', '200-Tage-Schnitt', 'money'),
         makeFieldColumn('regularMarketVolume', 'Handelsvolumen', 'compact'), makeFieldColumn('averageVolume', 'Ø Handelsvolumen', 'compact'),
         makeFieldColumn('beta', 'Beta', 'ratio'),
       ] },
-      { title: 'Erweiterte Bewertung', columns: [
+      { title: 'Bewertung', columns: [
+        { key: 'pe', label: 'KGV hist. / erw.', num: true, sort: (d) => (isNumber(d.trailingPE) ? d.trailingPE : null), text: (d) => (isLoaded(d) ? joinPair(formatDecimal(d.trailingPE, 1), formatDecimal(d.forwardPE, 1)) : null) },
+        makeFieldColumn('pegRatio', 'PEG-Ratio', 'ratio'), makeFieldColumn('priceToBook', 'KBV', 'ratio'),
         makeFieldColumn('enterpriseValue', 'Unternehmenswert (EV)', 'bigMoney'), makeFieldColumn('priceToSalesTrailing12Months', 'KUV (12 Monate)', 'ratio'),
         makeFieldColumn('enterpriseToRevenue', 'EV / Umsatz', 'ratio'), makeFieldColumn('enterpriseToEbitda', 'EV / EBITDA', 'ratio'),
       ] },
-      { title: 'Bilanz, Cashflow & Gewinndetails', columns: [
-        makeFieldColumn('totalRevenue', 'Umsatz', 'bigMoney'), makeFieldColumn('revenuePerShare', 'Umsatz je Aktie', 'money'),
-        makeFieldColumn('grossMargins', 'Bruttomarge', 'percent'), makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'),
-        makeFieldColumn('netIncomeToCommon', 'Nettogewinn', 'bigMoney'), makeFieldColumn('trailingEps', 'EPS (hist.)', 'money'),
-        makeFieldColumn('forwardEps', 'EPS (erw.)', 'money'), makeFieldColumn('earningsGrowth', 'Gewinnwachstum', 'percent'),
-        makeFieldColumn('returnOnAssets', 'Gesamtkapitalrendite (ROA)', 'percent'), makeFieldColumn('totalCash', 'Liquide Mittel', 'bigMoney'),
-        makeFieldColumn('totalDebt', 'Gesamtschulden', 'bigMoney'), makeFieldColumn('currentRatio', 'Current Ratio', 'ratio'),
+      { title: 'Wachstum & Profitabilität', columns: [
+        makeFieldColumn('revenueGrowth', 'Umsatzwachstum (YoY)', 'percent'), makeFieldColumn('earningsGrowth', 'Gewinnwachstum', 'percent'),
+        makeFieldColumn('grossMargins', 'Bruttomarge', 'percent'), makeFieldColumn('operatingMargins', 'Operative Marge', 'percent'),
+        makeFieldColumn('profitMargins', 'Nettogewinnmarge', 'percent'), makeFieldColumn('returnOnEquity', 'Eigenkapitalrendite (ROE)', 'percent'),
+        makeFieldColumn('returnOnAssets', 'Gesamtkapitalrendite (ROA)', 'percent'),
+      ] },
+      { title: 'Bilanz, Cashflow & Gewinn', columns: [
+        makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'), makeFieldColumn('revenuePerShare', 'Umsatz je Aktie', 'money'),
+        makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'), makeFieldColumn('netIncomeToCommon', 'Nettogewinn', 'bigMoney'),
+        makeFieldColumn('trailingEps', 'EPS (hist.)', 'money'), makeFieldColumn('forwardEps', 'EPS (erw.)', 'money'),
+        makeFieldColumn('totalCash', 'Liquide Mittel', 'bigMoney'), makeFieldColumn('totalDebt', 'Gesamtschulden', 'bigMoney'),
+        makeFieldColumn('debtToEquity', 'Verschuldung (D/E)', 'percentPoints'), makeFieldColumn('currentRatio', 'Current Ratio', 'ratio'),
         makeFieldColumn('quickRatio', 'Quick Ratio', 'ratio'), makeFieldColumn('freeCashflow', 'Free Cashflow', 'bigMoney'),
         makeFieldColumn('operatingCashflow', 'Operativer Cashflow', 'bigMoney'),
       ] },
-      { title: 'Aktionärsstruktur & Dividenden-Details', columns: [
+      { title: 'Umsatz & EBIT: 3 Jahre und Schätzung', columns: [
+        makeHistoryColumn('revenueHistory', 2, 'Umsatz (GJ −2)'), makeHistoryColumn('revenueHistory', 1, 'Umsatz (GJ −1)'), makeHistoryColumn('revenueHistory', 0, 'Umsatz (letztes GJ)'),
+        makeFieldColumn('revenueEstimateNextYear', 'Umsatz Schätzung Folgejahr (Ø)', 'bigMoney'),
+        makeTrendColumn('revenueTrend', 'Umsatz-Trend', 'revenueHistory', 'revenueEstimateNextYear'),
+        makeHistoryColumn('ebitHistory', 2, 'EBIT (GJ −2)'), makeHistoryColumn('ebitHistory', 1, 'EBIT (GJ −1)'), makeHistoryColumn('ebitHistory', 0, 'EBIT (letztes GJ)'),
+        makeTrendColumn('ebitTrend', 'EBIT-Trend', 'ebitHistory', null),
+      ] },
+      { title: 'Dividende & Aktionäre', columns: [
+        { key: 'yield', label: 'Div.-Rendite / Payout', num: true, sort: (d) => (isNumber(d.dividendYield) ? d.dividendYield : null), text: (d) => (isLoaded(d) ? joinPair(formatPercentPoints(d.dividendYield, 2), formatPercentFraction(d.payoutRatio, 1)) : null) },
         makeFieldColumn('dividendRate', 'Dividende je Aktie (Jahr)', 'money'), makeFieldColumn('trailingAnnualDividendRate', 'Dividende (12 Monate)', 'money'),
         makeFieldColumn('exDividendDate', 'Ex-Dividenden-Tag', 'date'), makeFieldColumn('sharesOutstanding', 'Aktien im Umlauf', 'compact'),
         makeFieldColumn('floatShares', 'Streubesitz (Aktien)', 'compact'), makeFieldColumn('heldPercentInsiders', 'Anteil Insider', 'percent'),
         makeFieldColumn('heldPercentInstitutions', 'Anteil Institutionen', 'percent'), makeFieldColumn('shortRatio', 'Short Ratio', 'ratio'),
         makeFieldColumn('shortPercentOfFloat', 'Short-Anteil am Streubesitz', 'percent'),
       ] },
-      { title: 'Analystenschätzungen & Termine', columns: [
-        makeFieldColumn('targetLowPrice', 'Kursziel niedrig', 'money'), makeFieldColumn('targetMeanPrice', 'Kursziel Ø', 'money'),
-        makeFieldColumn('targetHighPrice', 'Kursziel hoch', 'money'), makeFieldColumn('recommendationKey', 'Konsens', 'recommendation'),
-        makeFieldColumn('numberOfAnalystOpinions', 'Anzahl Analysten', 'integer'), makeFieldColumn('earningsDate', 'Nächste Zahlen', 'date'),
+      { title: 'Analysteneinschätzung & Termine', columns: [
+        makeFieldColumn('targetLowPrice', 'Kursziel niedrig', 'money'), makeFieldColumn('targetMeanPrice', 'Kursziel Ø', 'money'), makeFieldColumn('targetHighPrice', 'Kursziel hoch', 'money'),
+        { key: 'targetRange', label: 'Kurs im Kursziel-Korridor', num: true,
+          sort: (d) => (isNumber(d.targetMeanPrice) && isNumber(d.currentPrice) && d.currentPrice > 0 ? d.targetMeanPrice / d.currentPrice - 1 : null),
+          text: (d) => (isLoaded(d) && isNumber(d.targetLowPrice) && isNumber(d.targetHighPrice) ? 'Kursziel ' + formatNumber(d.targetLowPrice) + ' – ' + formatNumber(d.targetHighPrice) : null),
+          render: (td, d) => renderPriceRange(td, { low: d.targetLowPrice, high: d.targetHighPrice, price: d.currentPrice, priceLabel: 'Kurs', mark: d.targetMeanPrice, markLabel: 'Ø Kursziel' }) },
+        makeFieldColumn('recommendationKey', 'Konsens', 'recommendation'), makeFieldColumn('numberOfAnalystOpinions', 'Anzahl Analysten', 'integer'), makeFieldColumn('earningsDate', 'Nächste Zahlen', 'date'),
       ] },
     ];
+    // Flache Spaltenliste; jede Spalte kennt ihre Kategorie (für Farbe und Trennlinie)
+    const FUNDAMENTALS_COLUMNS = FUNDAMENTALS_CATEGORIES.flatMap((category, categoryIndex) => category.columns.map((column, index) => ({ ...column, categoryIndex, isCategoryStart: index === 0 })));
     const fundamentalsSort = { key: 'name', dir: 1 }; // Standard: nach Unternehmen
-    let areFundamentalDetailsVisible = false;          // weitere Kennzahlen sind standardmäßig eingeklappt
     /** Liefert die sichtbaren Zeilen in der aktuell gewählten Sortierung. */
     function getSortedFundamentals() {
       const col = FUNDAMENTALS_COLUMNS.find((c) => c.key === fundamentalsSort.key) || FUNDAMENTALS_COLUMNS[0];
@@ -1178,12 +1277,20 @@ body.scroll-locked { overflow: hidden; }
       dom.fundamentalsButton.classList.toggle('ready', ready);
       dom.fundamentalsButton.textContent = ready ? '📊 Fundamentaldaten anzeigen' : '🔍 Fundamentaldaten laden';
     }
-    /** Baut die sortierbare Kopfzeile der Haupttabelle. */
+    /** Baut die zwei Kopfzeilen: Kategorien (farbig, über mehrere Spalten) und sortierbare Spaltenköpfe. */
     function renderFundamentalsHeader() {
+      dom.fundamentalsCategoryRow.textContent = '';
       dom.fundamentalsHeaderRow.textContent = '';
+      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
+        const th = document.createElement('th');
+        th.colSpan = category.columns.length;
+        th.className = 'category-head cat-' + index;
+        th.textContent = category.title;
+        dom.fundamentalsCategoryRow.appendChild(th);
+      });
       FUNDAMENTALS_COLUMNS.forEach((c) => {
         const th = document.createElement('th');
-        th.className = 'sortable' + (c.num ? ' num' : '');
+        th.className = 'sortable cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '');
         th.tabIndex = 0;
         const active = c.key === fundamentalsSort.key;
         th.setAttribute('aria-sort', active ? (fundamentalsSort.dir > 0 ? 'ascending' : 'descending') : 'none');
@@ -1197,17 +1304,24 @@ body.scroll-locked { overflow: hidden; }
         dom.fundamentalsHeaderRow.appendChild(th);
       });
     }
-    /** Zeigt die 52-Wochen-Spanne als Balken mit Marker für den aktuellen Kurs (Text als Rückfall). */
-    function renderRangeCell(cell, row, fallbackText) {
-      const { fiftyTwoWeekLow: low, fiftyTwoWeekHigh: high, currentPrice: price } = row;
-      if (!(isLoaded(row) && typeof low === 'number' && typeof high === 'number' && typeof price === 'number' && high > low)) { cell.textContent = fallbackText; return; }
-      const position = Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100));
+    /** Zeigt einen Balken von low bis high mit Marker für den Kurs (optional mit Strich für einen Zielwert wie das Ø-Kursziel). */
+    function renderPriceRange(cell, { low, high, price, priceLabel, mark, markLabel }) {
+      if (!(isNumber(low) && isNumber(high) && isNumber(price) && high > low)) { cell.textContent = MISSING_TEXT; cell.classList.add('is-missing'); return; }
+      const toPosition = (value) => Math.min(100, Math.max(0, ((value - low) / (high - low)) * 100));
+      const isOutside = price < low || price > high;
       const track = document.createElement('div');
       track.className = 'range-track';
-      track.title = 'Kurs ' + formatNumber(price) + ' liegt bei ' + Math.round(position) + ' % der Spanne';
+      track.title = priceLabel + ' ' + formatNumber(price) + (isOutside ? (price < low ? ' liegt unter dem Bereich' : ' liegt über dem Bereich') : ' liegt bei ' + Math.round(toPosition(price)) + ' % des Bereichs');
+      if (isNumber(mark)) {
+        const tick = document.createElement('span');
+        tick.className = 'range-mark';
+        tick.style.left = toPosition(mark) + '%';
+        tick.title = markLabel + ' ' + formatNumber(mark);
+        track.appendChild(tick);
+      }
       const marker = document.createElement('span');
-      marker.className = 'range-marker';
-      marker.style.left = position + '%';
+      marker.className = 'range-marker' + (isOutside ? ' is-outside' : '');
+      marker.style.left = toPosition(price) + '%';
       track.appendChild(marker);
       const labels = document.createElement('div');
       labels.className = 'range-labels';
@@ -1220,9 +1334,12 @@ body.scroll-locked { overflow: hidden; }
     /** Füllt eine Tabellenzelle; fehlende Werte erscheinen dezent als „k. A.“. */
     function fillFundamentalsCell(td, column, row) {
       const text = column.text(row);
+      td.classList.add('cat-' + column.categoryIndex);
+      if (column.isCategoryStart) td.classList.add('cat-start');
       if (column.num) td.classList.add('num');
-      if (column.key === 'range') renderRangeCell(td, row, text ?? MISSING_TEXT); else td.textContent = text ?? MISSING_TEXT;
-      if (text === null) td.classList.add('is-missing');
+      if (text === null) { td.textContent = MISSING_TEXT; td.classList.add('is-missing'); }
+      else if (column.render) column.render(td, row, text);
+      else td.textContent = text;
       const sortValue = column.sort(row);
       if (typeof sortValue === 'number') td.dataset.sort = String(sortValue); else if (column.num || column.key === 'recommendationKey') td.dataset.sort = '';
     }
@@ -1237,52 +1354,12 @@ body.scroll-locked { overflow: hidden; }
       sub.textContent = getSecuritySubline(row);
       td.append(name, sub);
     }
-    /** Baut die Detailtabellen (a–e) für alle weiteren Kennzahlen neu auf. */
-    function renderFundamentalDetails(rows) {
-      dom.fundamentalsDetails.textContent = '';
-      FUNDAMENTALS_DETAIL_GROUPS.forEach((group) => {
-        const section = document.createElement('section');
-        section.className = 'fundamentals-group';
-        const heading = document.createElement('h3');
-        heading.textContent = group.title;
-        const table = document.createElement('table');
-        table.className = 'fundamentals-table';
-        const headRow = document.createElement('tr');
-        ['Unternehmen', ...group.columns.map((c) => c.label)].forEach((label, index) => {
-          const th = document.createElement('th');
-          th.textContent = label;
-          if (index > 0 && group.columns[index - 1].num) th.className = 'num';
-          headRow.appendChild(th);
-        });
-        const thead = document.createElement('thead'); thead.appendChild(headRow);
-        const tbody = document.createElement('tbody');
-        rows.forEach((row) => {
-          const tr = document.createElement('tr');
-          const first = document.createElement('td');
-          fillSecurityCell(first, row);
-          tr.appendChild(first);
-          group.columns.forEach((column) => { const td = document.createElement('td'); fillFundamentalsCell(td, column, row); tr.appendChild(td); });
-          tbody.appendChild(tr);
-        });
-        table.append(thead, tbody);
-        section.append(heading, table);
-        dom.fundamentalsDetails.appendChild(section);
-      });
-      enableTableSorting(dom.fundamentalsDetails);
-    }
-    /** Zeigt oder verbirgt die weiteren Kennzahlen und setzt die Beschriftung des Schalters. */
-    function applyFundamentalDetailsVisibility() {
-      dom.fundamentalsDetails.classList.toggle('hidden', !areFundamentalDetailsVisible);
-      dom.fundamentalsDetailsToggle.setAttribute('aria-expanded', String(areFundamentalDetailsVisible));
-      dom.fundamentalsDetailsToggle.textContent = areFundamentalDetailsVisible ? 'Alle weiteren Kennzahlen ausblenden' : 'Alle weiteren Kennzahlen anzeigen';
-    }
-    /** Zeichnet Kopfzeile, Zusammenfassung, Haupttabelle und Detailtabellen der Fundamentaldaten neu. */
+    /** Zeichnet Kopfzeilen, Zusammenfassung und alle Zeilen der Fundamentaldaten neu (alles in einer Tabellenzeile pro Wert). */
     function renderFundamentals() {
       const f = fundamentals;
       updateFundamentalsButton();
       updateAnalyzeControls();
       dom.fundamentalsTableBody.textContent = '';
-      dom.fundamentalsDetails.textContent = '';
       if (!f) return;
       renderFundamentalsHeader();
       const vis = getVisibleFundamentals();
@@ -1290,43 +1367,36 @@ body.scroll-locked { overflow: hidden; }
       dom.fundamentalsSummary.textContent = vis.filter(isLoaded).length + ' von ' + vis.length + ' Werten geladen' + (removed ? ' · ' + removed + ' ohne Treffer entfernt' : '') + (f.skipped ? ' · ' + f.skipped + ' andere Typen übersprungen' : '');
       const date = new Date(f.fetchedAt);
       dom.fundamentalsTimestamp.textContent = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
-      const rows = getSortedFundamentals();
-      rows.forEach((d) => {
+      getSortedFundamentals().forEach((d) => {
         const tr = document.createElement('tr');
         FUNDAMENTALS_COLUMNS.forEach((c, i) => {
           const td = document.createElement('td');
-          if (i === 0) fillSecurityCell(td, d); else fillFundamentalsCell(td, c, d);
+          if (i === 0) { fillSecurityCell(td, d); td.classList.add('cat-' + c.categoryIndex, 'cat-start'); } else fillFundamentalsCell(td, c, d);
           tr.appendChild(td);
         });
         dom.fundamentalsTableBody.appendChild(tr);
       });
-      renderFundamentalDetails(rows);
-      applyFundamentalDetailsVisibility();
       makeIsinsCopyable(dom.fundamentalsTableBody);
     }
-    dom.fundamentalsDetailsToggle.addEventListener('click', () => { areFundamentalDetailsVisible = !areFundamentalDetailsVisible; applyFundamentalDetailsVisibility(); });
-    /** Baut eine HTML-Tabelle als Text (für den Export): Spalten, Zeilen, erste Spalte mit Name und Symbol. */
-    function buildFundamentalsTableHtml(columns, rows, withNameColumn) {
-      const cells = (d) => columns.map((c) => {
+    /** Baut die Fundamentaldaten-Tabelle als HTML-Text für den Export (inklusive Kategorie-Kopfzeile). */
+    function buildFundamentalsTableHtml(rows) {
+      const categoryHead = FUNDAMENTALS_CATEGORIES.map((category, index) => '<th colspan="' + category.columns.length + '" class="category-head cat-' + index + '">' + escapeHtml(category.title) + '</th>').join('');
+      const head = FUNDAMENTALS_COLUMNS.map((c) => '<th class="cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '') + '">' + escapeHtml(c.label) + '</th>').join('');
+      const body = rows.map((d) => '<tr>' + FUNDAMENTALS_COLUMNS.map((c, i) => {
         const text = c.text(d);
         const sortValue = c.sort(d);
-        const attributes = (c.num ? ' class="num' + (text === null ? ' is-missing' : '') + '"' : (text === null ? ' class="is-missing"' : '')) + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : (c.num ? ' data-sort=""' : ''));
-        return '<td' + attributes + '>' + escapeHtml(text ?? MISSING_TEXT) + '</td>';
-      }).join('');
-      const first = (d) => '<td><strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small></td>';
-      const head = (withNameColumn ? '<th>Unternehmen</th>' : '') + columns.map((c) => '<th' + (c.num ? ' class="num"' : '') + '>' + escapeHtml(c.label) + '</th>').join('');
-      return '<div class="table-scroll"><table><thead><tr>' + head + '</tr></thead><tbody>' + rows.map((d) => '<tr>' + (withNameColumn ? first(d) : '') + cells(d) + '</tr>').join('') + '</tbody></table></div>';
+        const classes = ['cat-' + c.categoryIndex].concat(c.isCategoryStart ? ['cat-start'] : [], c.num ? ['num'] : [], text === null ? ['is-missing'] : []).join(' ');
+        const inner = i === 0 ? '<strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small>' : escapeHtml(text ?? MISSING_TEXT);
+        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + '>' + inner + '</td>';
+      }).join('') + '</tr>').join('');
+      return '<div class="table-scroll"><table><thead><tr>' + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
     }
-    /** Exportiert Haupttabelle und alle Detailtabellen (aktuelle Sortierung) als eigenständige HTML-Datei. */
+    /** Exportiert die komplette Fundamentaldaten-Tabelle (aktuelle Sortierung) als eigenständige HTML-Datei. */
     function exportFundamentalsAsHtml() {
       if (!fundamentals) return;
-      const rows = getSortedFundamentals();
-      const mainColumns = FUNDAMENTALS_COLUMNS.slice(1); // erste Spalte (Name) steht fest links
-      let body = buildFundamentalsTableHtml(mainColumns, rows, true);
-      FUNDAMENTALS_DETAIL_GROUPS.forEach((group) => { body += '<h2>' + escapeHtml(group.title) + '</h2>' + buildFundamentalsTableHtml(group.columns, rows, true); });
       const date = new Date(fundamentals.fetchedAt);
       const meta = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
-      downloadHtmlFile('asset-analyzer-fundamentaldaten-' + todayIsoDate() + '.html', buildStandaloneHtml('Asset Analyzer – Fundamentaldaten', meta, body));
+      downloadHtmlFile('asset-analyzer-fundamentaldaten-' + todayIsoDate() + '.html', buildStandaloneHtml('Asset Analyzer – Fundamentaldaten', meta, buildFundamentalsTableHtml(getSortedFundamentals())));
     }
     dom.fundamentalsExportButton.addEventListener('click', exportFundamentalsAsHtml);
     dom.confirmWithoutFundamentalsButton.addEventListener('click', () => dom.missingFundamentalsDialog.close('ok'));
@@ -1460,6 +1530,11 @@ body.scroll-locked { overflow: hidden; }
         });
       });
     }
+    /** Hebt Modul-Überschriften („Modul: …“) sowie „Fazit“ und „Handlungsempfehlung“ optisch hervor. */
+    function styleModuleHeadings(root) {
+      root.querySelectorAll('h2').forEach((heading) => { if (/^Modul\s*:/i.test(heading.textContent.trim())) heading.classList.add('module-heading'); });
+      root.querySelectorAll('h3').forEach((heading) => { if (/^(Fazit|Handlungsempfehlung)/i.test(heading.textContent.trim())) heading.classList.add('takeaway-heading'); });
+    }
     /** Umschließt Tabellen mit eigenem Scroll-Rahmen, ersetzt Einstufungen durch Badges und zeichnet Anteilsbalken. */
     function enhanceResultTables(root) {
       root.querySelectorAll('table').forEach((table) => {
@@ -1487,6 +1562,7 @@ body.scroll-locked { overflow: hidden; }
       const raw = marked.parse(md, { gfm: true, breaks: false });
       dom.analysisOutput.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
       enhanceResultTables(dom.analysisOutput);
+      styleModuleHeadings(dom.analysisOutput);
       if (dom.hideAmounts.checked) maskAbsoluteAmounts(dom.analysisOutput);
       enableTableSorting(dom.analysisOutput);
       makeIsinsCopyable(dom.analysisOutput);
@@ -1610,6 +1686,14 @@ Schreibe alle Antworten in einfachem, eindeutigem technischem Deutsch:
 9. Schreibe Absätze mit höchstens 6 Sätzen. Nutze Listen für Schritte und Tabellen für Vergleiche.
 Diese Regeln ändern weder die Tabellenstruktur noch die Genauigkeit der Module.`,
 
+  // Gemeinsame Gliederung für JEDES Modul: Überschrift, Fazit und Handlungsempfehlung
+  moduleTitles: { modul_1: 'Einzelwertanalyse & Charttechnik', modul_2: 'Dividendenanalyse', modul_3: 'Asset Allocation', modul_4: 'Top 3 nächste Steps', modul_5: 'Szenario- & Risikoanalyse' },
+  moduleClosing: `GLIEDERUNG DIESES MODULS: Beginne die Ausgabe des Moduls mit der Überschrift "## Modul: {NAME}". Nutze für Unterabschnitte Überschriften der Ebene "###". Beende das Modul IMMER mit genau diesen zwei Abschnitten:
+### Fazit
+Fasse die Kernaussage des Moduls in 2 bis 4 kurzen Sätzen zusammen.
+### Handlungsempfehlung
+Nenne 1 bis 3 konkrete Schritte mit Position, Maßnahme und Begründung. Wenn kein Handeln nötig ist, schreibe das ausdrücklich und begründe es in einem Satz.`,
+
   modules: {
     modul_1: `[MODUL: EINZELWERTANALYSE & EINSTUFUNG]
 Analysiere jede einzelne Aktie und jeden ETF aus dem Dokument in einer übersichtlichen Tabelle und mit einer kurzen Begründung je Wert:
@@ -1624,7 +1708,7 @@ Führe eine detaillierte Dividenden-Auswertung des Portfolios durch (laufendes J
 2. Erstelle eine Tabelle mit den Spalten: Position | Dividendenrendite ${CURRENT_YEAR} (%) | Erwartete Dividende ${CURRENT_YEAR} (€) | Dividendenrendite ${CURRENT_YEAR + 1} (%) | Erwartete Dividende ${CURRENT_YEAR + 1} (€) | Dividendenwachstum | Ausschüttungsquote. Berechne die absoluten Werte aus Stückzahl bzw. Positionswert im Depot und der erwarteten Dividende je Anteil. Führe auch Positionen ohne Dividende mit 0 auf. Kennzeichne Schätzungen mit \"~\".
 3. Füge am Ende der Tabelle eine fett gedruckte Summenzeile ein: Summe der erwarteten Dividenden ${CURRENT_YEAR} und ${CURRENT_YEAR + 1} in Euro sowie die gewichtete Gesamt-Dividendenrendite des Portfolios je Jahr.
 4. Hebe hervor, welche Werte verlässliche Dividendenwachstumswerte sind und wo eventuelle Kürzungsrisiken bestehen.
-5. Schließe das Modul mit dem Abschnitt "Meine Jahresdividenden" ab: Gesamte erwartete Brutto-Jahresdividenden in Euro für ${CURRENT_YEAR} und für ${CURRENT_YEAR + 1}, der durchschnittliche Monatsbetrag sowie die prozentuale Veränderung gegenüber dem Vorjahr.`,
+5. Füge vor Fazit und Handlungsempfehlung den Abschnitt "Meine Jahresdividenden" ein: Gesamte erwartete Brutto-Jahresdividenden in Euro für ${CURRENT_YEAR} und für ${CURRENT_YEAR + 1}, der durchschnittliche Monatsbetrag sowie die prozentuale Veränderung gegenüber dem Vorjahr.`,
 
     modul_3: `[MODUL: ASSET ALLOCATION & BEWERTUNGS-CHECK]
 Bewerte die strategische Gesamtstruktur des Portfolios:
@@ -1663,8 +1747,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.4.0',
-  built: '2026-12-01T07:08:00+01:00'
+  number: '1.5.2',
+  built: '2026-12-02T22:52:00+01:00'
 };
 </script>
 </body>
