@@ -236,8 +236,8 @@ button { font-family: inherit; cursor: pointer; }
 .dist-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .dist-value { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
 /* ISIN zum Kopieren */
-.isin-chip { font: inherit; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: .92em; color: var(--accent-dark); background: var(--accent-soft); border: 1px solid #BFDBFE; border-radius: 4px; padding: 0 5px; cursor: copy; }
-.isin-chip:hover { background: #DBEAFE; }
+.isin-chip { font: inherit; color: var(--accent); background: none; border: 0; border-radius: 0; padding: 0; cursor: copy; }
+.isin-chip:hover { text-decoration: underline; }
 .isin-chip.copied::after { content: ' ✓ kopiert'; font-family: inherit; color: #15803D; }
 @media (max-width: 720px) { .dist-chart { flex-direction: column; align-items: flex-start; } }
 
@@ -268,13 +268,14 @@ button { font-family: inherit; cursor: pointer; }
 .range-marker.is-outside { background: #DC2626; }
 .fundamentals-table td.range-cell { min-width: 170px; }
 /* Überschriften der Module in der Analyse */
-.analysis-content h2 { margin: 44px 0 16px; padding: 10px 14px 10px 16px; font-size: 22px; font-weight: 700; color: var(--accent-dark); background: var(--accent-soft); border: 0; border-left: 5px solid var(--accent); border-radius: 0 8px 8px 0; }
+.analysis-content h2 { margin: 34px 0 12px; padding: 0 0 6px; font-size: 20px; font-weight: 700; color: var(--text); background: none; border: 0; border-bottom: 2px solid var(--border); border-radius: 0; }
 .analysis-content h2:first-child { margin-top: 0; }
 .analysis-content h3 { margin: 26px 0 8px; font-size: 16px; font-weight: 700; }
 
 /* Modul-Überschriften und Abschlussabschnitte der Analyse */
-.analysis-content h2.module-heading { margin-top: 42px; padding: 10px 0 10px 14px; border-top: 0; border-left: 5px solid var(--accent); background: linear-gradient(90deg, var(--accent-soft), transparent 75%); color: var(--accent-dark); font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
-.analysis-content h3.takeaway-heading { display: inline-block; margin: 22px 0 8px; padding: 3px 12px; border: 1px solid #BFDBFE; border-radius: 999px; background: var(--accent-soft); color: var(--accent-dark); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.analysis-content .module-heading { margin: 48px 0 18px; padding: 0 0 10px; border: 0; border-bottom: 3px solid var(--accent); border-radius: 0; background: none; color: var(--accent); font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }
+.analysis-content .module-heading:first-child { margin-top: 0; }
+.analysis-content h2.takeaway-heading, .analysis-content h3.takeaway-heading { color: var(--accent-dark); border-bottom: 2px solid var(--accent); }
 
 /* ---------- Responsive & Vollbild ---------- */
 html { -webkit-text-size-adjust: 100%; }
@@ -325,6 +326,7 @@ body.scroll-locked { overflow: hidden; }
   .empty, .loading-state { padding: 32px 16px; }
   .analysis-content { padding: 18px 14px 28px; font-size: 15px; line-height: 1.6; }
   .analysis-content h1 { font-size: 22px; }
+  .analysis-content .module-heading { font-size: 22px; margin-top: 36px; }
   .analysis-content h2 { font-size: 19px; margin-top: 30px; }
   .analysis-content h3 { font-size: 16px; }
   .analysis-content p, .analysis-content li { max-width: none; }
@@ -362,6 +364,7 @@ body.scroll-locked { overflow: hidden; }
 @media (max-width: 380px) {
   .nav h1 { font-size: 15px; }
   .analysis-content h1 { font-size: 20px; }
+  .analysis-content .module-heading { font-size: 20px; }
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -795,10 +798,10 @@ body.scroll-locked { overflow: hidden; }
     '.rating.hold{background:#FEF3C7;color:#92400E}.rating.sell{background:#FEE2E2;color:#991B1B}' +
     '.masked{background:#E2E8F0;color:#64748B;border-radius:4px;padding:0 6px}th:hover{background:#E2E8F0}' +
     '.share-bar{display:block;height:4px;margin-top:6px;background:#E2E8F0;border-radius:2px}.share-bar>span{display:block;height:100%;background:#2563EB;border-radius:2px}' +
-    '.isin-chip{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;color:#1D4ED8;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:4px;padding:0 5px;cursor:copy}.isin-chip.copied::after{content:" ✓ kopiert";color:#15803D}' +
+    '.isin-chip{font:inherit;color:#2563EB;background:none;border:0;padding:0;cursor:copy}.isin-chip:hover{text-decoration:underline}.isin-chip.copied::after{content:" ✓ kopiert";color:#15803D}' +
     '.dist-chart{display:flex;align-items:center;gap:24px;margin:0 0 20px;padding:16px;border:1px solid #E2E8F0;border-radius:10px}.dist-chart svg{width:150px;height:150px;flex:none}.dist-title{margin:0 0 8px;font-weight:600}.dist-legend{list-style:none;margin:0;padding:0;display:grid;gap:6px}.dist-legend li{display:flex;align-items:center;gap:8px;font-size:13px}.dist-swatch{width:10px;height:10px;border-radius:2px;flex:none}.dist-value{margin-left:auto;font-weight:600}' +
     '.is-missing{color:#94A3B8}' +
-    'h2.module-heading{margin-top:36px;padding:10px 0 10px 14px;border-top:0;border-left:5px solid #2563EB;background:#EFF6FF;color:#1D4ED8;font-size:24px;font-weight:800}h3.takeaway-heading{display:inline-block;margin:22px 0 8px;padding:3px 12px;border:1px solid #BFDBFE;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}' +
+    '.module-heading{margin:40px 0 16px;padding:0 0 10px;border:0;border-bottom:3px solid #2563EB;background:none;color:#2563EB;font-size:26px;font-weight:800;line-height:1.2}h2.takeaway-heading{color:#1D4ED8;border-bottom:2px solid #2563EB}' +
     '@media print{body{background:#FFFFFF;padding:0}.wrap{border:none;padding:0}.table-scroll{overflow:visible}}';
   /** Baut ein eigenständiges HTML-Dokument (inkl. Styles und Sortier-Skript) für den Export. */
   function buildStandaloneHtml(title, meta, bodyHtml) {
@@ -1557,8 +1560,8 @@ body.scroll-locked { overflow: hidden; }
     }
     /** Hebt Modul-Überschriften („Modul: …“) sowie „Fazit“ und „Handlungsempfehlung“ optisch hervor. */
     function styleModuleHeadings(root) {
-      root.querySelectorAll('h2').forEach((heading) => { if (/^Modul\s*:/i.test(heading.textContent.trim())) heading.classList.add('module-heading'); });
-      root.querySelectorAll('h3').forEach((heading) => { if (/^(Fazit|Handlungsempfehlung)/i.test(heading.textContent.trim())) heading.classList.add('takeaway-heading'); });
+      root.querySelectorAll('h1, h2').forEach((heading) => { if (/^Modul\s*:/i.test(heading.textContent.trim())) heading.classList.add('module-heading'); });
+      root.querySelectorAll('h2, h3').forEach((heading) => { if (/^(Fazit|Handlungsempfehlung)/i.test(heading.textContent.trim())) heading.classList.add('takeaway-heading'); });
     }
     /** Umschließt Tabellen mit eigenem Scroll-Rahmen, ersetzt Einstufungen durch Badges und zeichnet Anteilsbalken. */
     function enhanceResultTables(root) {
@@ -1713,10 +1716,10 @@ Diese Regeln ändern weder die Tabellenstruktur noch die Genauigkeit der Module.
 
   // Gemeinsame Gliederung für JEDES Modul: Überschrift, Fazit und Handlungsempfehlung
   moduleTitles: { modul_1: 'Einzelwertanalyse & Charttechnik', modul_2: 'Dividendenanalyse', modul_3: 'Asset Allocation', modul_4: 'Top 3 nächste Steps', modul_5: 'Szenario- & Risikoanalyse' },
-  moduleClosing: `GLIEDERUNG DIESES MODULS: Beginne die Ausgabe des Moduls mit der Überschrift "## Modul: {NAME}". Nutze für Unterabschnitte Überschriften der Ebene "###". Beende das Modul IMMER mit genau diesen zwei Abschnitten:
-### Fazit
+  moduleClosing: `GLIEDERUNG DIESES MODULS: Beginne die Ausgabe des Moduls mit der Überschrift der Ebene 1: "# Modul: {NAME}". Nutze Überschriften der Ebene 2 ("##") für alle Abschnitte des Moduls, auch für Abschnitte wie "Top 3 Käufe", "Top 3 Verkäufe" oder "Sofortmaßnahmen". Nutze die Ebene 3 ("###") nur für Unterpunkte innerhalb eines Abschnitts. Beende das Modul IMMER mit genau diesen zwei Abschnitten der Ebene 2:
+## Fazit
 Fasse die Kernaussage des Moduls in 2 bis 4 kurzen Sätzen zusammen.
-### Handlungsempfehlung
+## Handlungsempfehlung
 Nenne 1 bis 3 konkrete Schritte mit Position, Maßnahme und Begründung. Wenn kein Handeln nötig ist, schreibe das ausdrücklich und begründe es in einem Satz.`,
 
   modules: {
@@ -1742,11 +1745,11 @@ Bewerte die strategische Gesamtstruktur des Portfolios:
 3. Bewerte auf Sektorebene, welche Bereiche im Depot aktuell fundamental überbewertet und welche unterbewertet sind.`,
 
     modul_4: `[MODUL: TOP 3 HANDLUNGSEMPFEHLUNGEN]
-Leite aus der gesamten Depot-Analyse die exakt 3 wichtigsten und konkretesten nächsten Schritte ab, die jetzt umgesetzt werden sollten:
+Leite aus der gesamten Depot-Analyse die exakt 3 wichtigsten und konkretesten nächsten Schritte ab, die jetzt umgesetzt werden sollten (Überschrift der Ebene 2: "## Sofortmaßnahmen"):
 - Priorisiere nach größtem Hebel für Rendite, Risikoreduktion oder Diversifikation.
 - Formuliere jeden Punkt als klaren Aktionsschritt mit: (1) Konkrete Maßnahme, (2) Begründung anhand der Depotdaten, (3) Erwarteter Effekt auf das Portfolio.
 
-Ergänze danach drei Top-3-Listen, jeweils als Tabelle mit den Spalten Rang | Position | Begründung anhand der Depotdaten:
+Ergänze danach drei Top-3-Listen, jeweils unter einer eigenen Überschrift der Ebene 2 ("## Top 3 Käufe", "## Top 3 Verkäufe", "## Top 3 Portfolio abrunden") als Tabelle mit den Spalten Rang | Position | Begründung anhand der Depotdaten:
 1. TOP 3 NACHKAUFEN: Die 3 Positionen aus dem Depot, die jetzt nachgekauft werden sollten.
 2. TOP 3 VERKAUFEN: Die 3 Positionen aus dem Depot, die verkauft oder reduziert werden sollten.
 3. TOP 3 PORTFOLIO ABRUNDEN: Die 3 Positionen (Aktien oder ETFs, auch solche, die noch nicht im Depot sind), die das Portfolio hinsichtlich Asset Allocation abrunden und zugleich gute Kaufchancen bieten. Nenne dazu, welche Lücke in der Allokation sie schließen.`,
@@ -1772,8 +1775,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.5.3',
-  built: '2026-12-02T23:41:00+01:00'
+  number: '1.5.4',
+  built: '2026-12-03T13:01:00+01:00'
 };
 </script>
 </body>
