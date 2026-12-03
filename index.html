@@ -254,8 +254,8 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-table thead tr:nth-child(2) th { top: 34px; }
 .fundamentals-table th.cat-start, .fundamentals-table td.cat-start { border-left: 2px solid #CBD5E1; }
 .fundamentals-table tbody tr:nth-child(even) td { background-image: linear-gradient(rgba(15, 23, 42, .035), rgba(15, 23, 42, .035)); }
-.fundamentals-table thead tr:nth-child(2) th:first-child, .fundamentals-table tbody td:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
-.fundamentals-table thead tr:nth-child(2) th:first-child { z-index: 4; }
+.fundamentals-table thead tr:first-child th:first-child, .fundamentals-table tbody td:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
+.fundamentals-table thead tr:first-child th:first-child { z-index: 4; left: 0; top: 0; vertical-align: middle; }
 .fundamentals-table th.num, .fundamentals-table td.num { min-width: 110px; }
 /* Trendpfeil: waagerecht = stetig, steiler = stärkeres Wachstum */
 .trend-arrow { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12.5px; }
@@ -596,10 +596,22 @@ body.scroll-locked { overflow: hidden; }
       return parseValue(cellText(cell));
     }
     Array.prototype.forEach.call(root.querySelectorAll('table'), function (table) {
-      var head = table.tHead ? table.tHead.rows[table.tHead.rows.length - 1] : null;
-      if (!head || !table.tBodies.length) return;
+      var thead = table.tHead;
+      if (!thead || !thead.rows.length || !table.tBodies.length) return;
       var body = table.tBodies[0];
-      var ths = Array.prototype.slice.call(head.cells);
+      // Jede Spalte bekommt ihre unterste Kopfzelle (auch bei rowspan/colspan in mehrzeiligen Kopfzeilen)
+      var ths = [], occupied = [];
+      Array.prototype.forEach.call(thead.rows, function (row, r) {
+        var c = 0;
+        Array.prototype.forEach.call(row.cells, function (cell) {
+          while (occupied[r] && occupied[r][c]) c++;
+          for (var i = 0; i < cell.colSpan; i++) {
+            ths[c + i] = cell;
+            for (var k = 1; k < cell.rowSpan; k++) { occupied[r + k] = occupied[r + k] || []; occupied[r + k][c + i] = true; }
+          }
+          c += cell.colSpan;
+        });
+      });
       var state = { col: -1, dir: 1 };
       function isTotal(r) { return /^(summe|gesamt|total)/i.test(r.cells[0] ? cellText(r.cells[0]).replace(/\*/g, '') : ''); }
       function sortBy(col) {
@@ -768,7 +780,7 @@ body.scroll-locked { overflow: hidden; }
   const FUNDAMENTALS_CATEGORY_COLORS = [['#E2E8F0', '#F8FAFC'], ['#DBEAFE', '#F4F8FF'], ['#EDE9FE', '#F8F6FF'], ['#DCFCE7', '#F3FCF6'], ['#CCFBF1', '#F1FDFA'], ['#E0E7FF', '#F5F7FF'], ['#ECFCCB', '#F8FEEA'], ['#E0F2FE', '#F2FAFE']];
   /** CSS-Regeln für die Kategoriefarben; die Selektoren unterscheiden sich zwischen Seite und Export. */
   const buildCategoryCss = (headSelector, cellSelector) => FUNDAMENTALS_CATEGORY_COLORS.map(([head, cell], index) => headSelector + '.cat-' + index + '{background:' + head + '}' + cellSelector + '.cat-' + index + '{background-color:' + cell + '}').join('');
-  const EXPORT_CATEGORY_STYLES = '.category-head{text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#334155;white-space:nowrap}.cat-start{border-left:2px solid #CBD5E1}.trend-arrow{white-space:nowrap}';
+  const EXPORT_CATEGORY_STYLES = '.fundamentals-export td:first-child,.fundamentals-export thead tr:first-child th:first-child{position:sticky;left:0;z-index:2}.fundamentals-export thead tr:first-child th:first-child{z-index:4;vertical-align:middle}.category-head{text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#334155;white-space:nowrap}.cat-start{border-left:2px solid #CBD5E1}.trend-arrow{white-space:nowrap}';
   const EXPORT_STYLESHEET = "body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;background:#F8FAFC;color:#0F172A;margin:0;padding:32px;line-height:1.55;font-size:14px}" +
     '.wrap{max-width:1200px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:32px 40px}' +
     'h1{font-size:24px;margin:0 0 4px}.meta{color:#64748B;font-size:12px;margin:0 0 24px}' +
@@ -1191,7 +1203,7 @@ body.scroll-locked { overflow: hidden; }
     const fieldText = (kind, field) => (d) => (isLoaded(d) ? VALUE_FORMATTERS[kind](d[field], d) : null);
 
     const FUNDAMENTALS_CATEGORIES = [
-      { title: 'Unternehmen', columns: [
+      { title: 'Stammdaten', columns: [
         { key: 'name', label: 'Unternehmen', sort: (d) => String(getSecurityName(d)).toLowerCase(), text: getSecurityName },
         { key: 'isin', label: 'ISIN', sort: (d) => d.isin, text: (d) => d.isin },
         { key: 'sector', label: 'Sektor / Branche', sort: (d) => (isLoaded(d) && d.sector ? String(d.sector).toLowerCase() : null), text: (d) => (isLoaded(d) ? ([d.sector, d.industry].filter(Boolean).join(' · ') || null) : null) },
@@ -1281,14 +1293,7 @@ body.scroll-locked { overflow: hidden; }
     function renderFundamentalsHeader() {
       dom.fundamentalsCategoryRow.textContent = '';
       dom.fundamentalsHeaderRow.textContent = '';
-      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
-        const th = document.createElement('th');
-        th.colSpan = category.columns.length;
-        th.className = 'category-head cat-' + index;
-        th.textContent = category.title;
-        dom.fundamentalsCategoryRow.appendChild(th);
-      });
-      FUNDAMENTALS_COLUMNS.forEach((c) => {
+      const createSortableHeader = (c) => {
         const th = document.createElement('th');
         th.className = 'sortable cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '');
         th.tabIndex = 0;
@@ -1301,8 +1306,23 @@ body.scroll-locked { overflow: hidden; }
         };
         th.addEventListener('click', toggle);
         th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
-        dom.fundamentalsHeaderRow.appendChild(th);
+        return th;
+      };
+      // Erste Spalte: eine Kopfzelle über beide Zeilen, ohne Kategorie, links fixiert
+      const firstColumnHead = createSortableHeader(FUNDAMENTALS_COLUMNS[0]);
+      firstColumnHead.rowSpan = 2;
+      firstColumnHead.classList.add('first-column-head');
+      dom.fundamentalsCategoryRow.appendChild(firstColumnHead);
+      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
+        const span = index === 0 ? category.columns.length - 1 : category.columns.length;
+        if (span < 1) return;
+        const th = document.createElement('th');
+        th.colSpan = span;
+        th.className = 'category-head cat-' + index;
+        th.textContent = category.title;
+        dom.fundamentalsCategoryRow.appendChild(th);
       });
+      FUNDAMENTALS_COLUMNS.slice(1).forEach((c) => dom.fundamentalsHeaderRow.appendChild(createSortableHeader(c)));
     }
     /** Zeigt einen Balken von low bis high mit Marker für den Kurs (optional mit Strich für einen Zielwert wie das Ø-Kursziel). */
     function renderPriceRange(cell, { low, high, price, priceLabel, mark, markLabel }) {
@@ -1380,8 +1400,13 @@ body.scroll-locked { overflow: hidden; }
     }
     /** Baut die Fundamentaldaten-Tabelle als HTML-Text für den Export (inklusive Kategorie-Kopfzeile). */
     function buildFundamentalsTableHtml(rows) {
-      const categoryHead = FUNDAMENTALS_CATEGORIES.map((category, index) => '<th colspan="' + category.columns.length + '" class="category-head cat-' + index + '">' + escapeHtml(category.title) + '</th>').join('');
-      const head = FUNDAMENTALS_COLUMNS.map((c) => '<th class="cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '') + '">' + escapeHtml(c.label) + '</th>').join('');
+      const firstColumn = FUNDAMENTALS_COLUMNS[0];
+      const firstHead = '<th rowspan="2" class="cat-' + firstColumn.categoryIndex + '">' + escapeHtml(firstColumn.label) + '</th>';
+      const categoryHead = FUNDAMENTALS_CATEGORIES.map((category, index) => {
+        const span = index === 0 ? category.columns.length - 1 : category.columns.length;
+        return span < 1 ? '' : '<th colspan="' + span + '" class="category-head cat-' + index + '">' + escapeHtml(category.title) + '</th>';
+      }).join('');
+      const head = FUNDAMENTALS_COLUMNS.slice(1).map((c) => '<th class="cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '') + '">' + escapeHtml(c.label) + '</th>').join('');
       const body = rows.map((d) => '<tr>' + FUNDAMENTALS_COLUMNS.map((c, i) => {
         const text = c.text(d);
         const sortValue = c.sort(d);
@@ -1389,7 +1414,7 @@ body.scroll-locked { overflow: hidden; }
         const inner = i === 0 ? '<strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small>' : escapeHtml(text ?? MISSING_TEXT);
         return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + '>' + inner + '</td>';
       }).join('') + '</tr>').join('');
-      return '<div class="table-scroll"><table><thead><tr>' + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+      return '<div class="table-scroll"><table class="fundamentals-export"><thead><tr>' + firstHead + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
     }
     /** Exportiert die komplette Fundamentaldaten-Tabelle (aktuelle Sortierung) als eigenständige HTML-Datei. */
     function exportFundamentalsAsHtml() {
@@ -1747,8 +1772,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.5.2',
-  built: '2026-12-02T22:52:00+01:00'
+  number: '1.5.3',
+  built: '2026-12-02T23:41:00+01:00'
 };
 </script>
 </body>
