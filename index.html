@@ -275,13 +275,12 @@ button { font-family: inherit; cursor: pointer; }
 /* Modul-Überschriften und Abschlussabschnitte der Analyse */
 .analysis-content .module-heading { margin: 48px 0 20px; padding: 22px 26px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #1E3A8A 100%); color: #FFFFFF; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); }
 .analysis-content .module-heading:first-child { margin-top: 0; }
-.analysis-content h2.takeaway-heading, .analysis-content h3.takeaway-heading { color: var(--accent-dark); border-bottom: 2px solid var(--accent); }
+.analysis-content h2.takeaway-heading, .analysis-content h3.takeaway-heading { color: var(--text); border-bottom: 2px solid var(--accent); }
 
 /* Fazit (hellblaue Box) und Handlungsempfehlung (nummerierte Kreise) */
-.analysis-content .takeaway-box { margin: 30px 0; }
-.analysis-content .takeaway-box > h2 { margin: 0 0 12px; }
-.analysis-content .conclusion-box { padding: 6px 22px 16px; background: var(--accent-soft); border: 1px solid #BFDBFE; border-radius: 12px; }
-.analysis-content .conclusion-box > h2 { margin-top: 14px; padding-bottom: 0; border-bottom: 0; }
+.analysis-content .takeaway-box { margin: 0 0 30px; }
+.analysis-content .conclusion-box { padding: 14px 22px; background: var(--accent-soft); border: 1px solid #BFDBFE; border-radius: 12px; }
+.analysis-content .conclusion-box > :first-child { margin-top: 0; }
 .analysis-content .conclusion-box > :last-child { margin-bottom: 0; }
 .analysis-content .action-box ol { margin: 0; padding: 0; list-style: none; counter-reset: action; }
 .analysis-content .action-box ol > li { position: relative; min-height: 30px; margin: 0 0 14px; padding-left: 44px; counter-increment: action; }
@@ -337,7 +336,7 @@ body.scroll-locked { overflow: hidden; }
   .analysis-content { padding: 18px 14px 28px; font-size: 15px; line-height: 1.6; }
   .analysis-content h1 { font-size: 22px; }
   .analysis-content .module-heading { padding: 16px 18px; font-size: 22px; margin-top: 36px; }
-  .analysis-content .conclusion-box { padding: 4px 16px 14px; }
+  .analysis-content .conclusion-box { padding: 12px 16px; }
   .analysis-content h2 { font-size: 19px; margin-top: 30px; }
   .analysis-content h3 { font-size: 16px; }
   .analysis-content p, .analysis-content li { max-width: none; }
@@ -812,8 +811,8 @@ body.scroll-locked { overflow: hidden; }
     '.isin-chip{font:inherit;color:#2563EB;background:none;border:0;padding:0;cursor:copy}.isin-chip:hover{text-decoration:underline}.isin-chip.copied::after{content:" ✓ kopiert";color:#15803D}' +
     '.dist-chart{display:flex;align-items:center;gap:24px;margin:0 0 20px;padding:16px;border:1px solid #E2E8F0;border-radius:10px}.dist-chart svg{width:150px;height:150px;flex:none}.dist-title{margin:0 0 8px;font-weight:600}.dist-legend{list-style:none;margin:0;padding:0;display:grid;gap:6px}.dist-legend li{display:flex;align-items:center;gap:8px;font-size:13px}.dist-swatch{width:10px;height:10px;border-radius:2px;flex:none}.dist-value{margin-left:auto;font-weight:600}' +
     '.is-missing{color:#94A3B8}' +
-    '.module-heading{margin:40px 0 18px;padding:20px 24px;border:0;border-radius:12px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 60%,#1E3A8A 100%);color:#fff;font-size:26px;font-weight:800;line-height:1.2}h2.takeaway-heading{color:#1D4ED8;border-bottom:2px solid #2563EB}' +
-    '.takeaway-box{margin:28px 0}.takeaway-box>h2{margin:0 0 12px}.conclusion-box{padding:6px 20px 16px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px}.conclusion-box>h2{margin-top:14px;padding-bottom:0;border-bottom:0}.action-box ol{margin:0;padding:0;list-style:none;counter-reset:action}.action-box ol>li{position:relative;min-height:30px;margin:0 0 14px;padding-left:44px;counter-increment:action}.action-box ol>li::before{content:counter(action);position:absolute;left:0;top:-1px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#2563EB;color:#fff;font-size:14px;font-weight:700}' +
+    '.module-heading{margin:40px 0 18px;padding:20px 24px;border:0;border-radius:12px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 60%,#1E3A8A 100%);color:#fff;font-size:26px;font-weight:800;line-height:1.2}h2.takeaway-heading{color:#0F172A;border-bottom:2px solid #2563EB}' +
+    '.takeaway-box{margin:0 0 28px}.conclusion-box{padding:14px 20px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px}.conclusion-box>:first-child{margin-top:0}.conclusion-box>:last-child{margin-bottom:0}.action-box ol{margin:0;padding:0;list-style:none;counter-reset:action}.action-box ol>li{position:relative;min-height:30px;margin:0 0 14px;padding-left:44px;counter-increment:action}.action-box ol>li::before{content:counter(action);position:absolute;left:0;top:-1px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#2563EB;color:#fff;font-size:14px;font-weight:700}' +
     '@media print{body{background:#FFFFFF;padding:0}.wrap{border:none;padding:0}.table-scroll{overflow:visible}}';
   /** Baut ein eigenständiges HTML-Dokument (inkl. Styles und Sortier-Skript) für den Export. */
   function buildStandaloneHtml(title, meta, bodyHtml) {
@@ -1570,19 +1569,20 @@ body.scroll-locked { overflow: hidden; }
         });
       });
     }
-    /** Fasst Fazit und Handlungsempfehlung samt Inhalt in eigene Boxen zusammen; Aufzählungen der Handlungsempfehlung werden zu nummerierten Listen. */
+    /** Fasst den Inhalt von Fazit und Handlungsempfehlung in eigene Boxen zusammen (die Überschrift bleibt außerhalb); Aufzählungen der Handlungsempfehlung werden zu nummerierten Listen. */
     function wrapTakeawaySections(root) {
       root.querySelectorAll('h2.takeaway-heading').forEach((heading) => {
         const isAction = /^Handlungsempfehlung/i.test(heading.textContent.trim());
         const box = document.createElement('section');
         box.className = 'takeaway-box ' + (isAction ? 'action-box' : 'conclusion-box');
-        heading.parentNode.insertBefore(box, heading);
-        let node = heading;
-        while (node && (node === heading || !/^H[12]$/.test(node.tagName))) {
+        heading.parentNode.insertBefore(box, heading.nextSibling);
+        let node = box.nextSibling;
+        while (node && !/^H[12]$/.test(node.tagName)) {
           const next = node.nextSibling;
           box.appendChild(node);
           node = next;
         }
+        if (!box.hasChildNodes()) { box.remove(); return; }
         if (isAction) box.querySelectorAll('ul').forEach((list) => {
           const ordered = document.createElement('ol');
           while (list.firstChild) ordered.appendChild(list.firstChild);
@@ -1808,8 +1808,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.5.5',
-  built: '2026-12-03T22:43:00+01:00'
+  number: '1.5.7',
+  built: '2026-12-04T07:49:00+01:00'
 };
 </script>
 </body>
