@@ -275,7 +275,7 @@ button { font-family: inherit; cursor: pointer; }
 /* Modul-Überschriften und Abschlussabschnitte der Analyse */
 .analysis-content .module-heading { margin: 48px 0 20px; padding: 22px 26px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #1E3A8A 100%); color: #FFFFFF; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); }
 .analysis-content .module-heading:first-child { margin-top: 0; }
-.analysis-content h2.takeaway-heading, .analysis-content h3.takeaway-heading { color: var(--text); border-bottom: 2px solid var(--accent); }
+.analysis-content h2.takeaway-heading, .analysis-content h3.takeaway-heading { color: var(--text); }
 
 /* Fazit (hellblaue Box) und Handlungsempfehlung (nummerierte Kreise) */
 .analysis-content .takeaway-box { margin: 0 0 30px; }
@@ -797,7 +797,7 @@ body.scroll-locked { overflow: hidden; }
   const EXPORT_STYLESHEET = "body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;background:#F8FAFC;color:#0F172A;margin:0;padding:32px;line-height:1.55;font-size:14px}" +
     '.wrap{max-width:1200px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;padding:32px 40px}' +
     'h1{font-size:24px;margin:0 0 4px}.meta{color:#64748B;font-size:12px;margin:0 0 24px}' +
-    'h2{font-size:21px;margin:36px 0 14px;padding:10px 14px 10px 16px;color:#1D4ED8;background:#EFF6FF;border-left:5px solid #2563EB;border-radius:0 8px 8px 0}h3{font-size:16px;margin:24px 0 8px}' +
+    'h2{font-size:20px;margin:34px 0 12px;padding:0 0 6px;color:#0F172A;border-bottom:2px solid #E2E8F0}h3{font-size:16px;margin:24px 0 8px}' +
     'p,li{max-width:80ch}.table-scroll{overflow-x:auto;border:1px solid #E2E8F0;border-radius:10px;margin:0 0 20px}' +
     'table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}' +
     'th{text-align:left;background:#F1F5F9;padding:10px 14px;white-space:nowrap;border-bottom:1px solid #E2E8F0}' +
@@ -811,7 +811,7 @@ body.scroll-locked { overflow: hidden; }
     '.isin-chip{font:inherit;color:#2563EB;background:none;border:0;padding:0;cursor:copy}.isin-chip:hover{text-decoration:underline}.isin-chip.copied::after{content:" ✓ kopiert";color:#15803D}' +
     '.dist-chart{display:flex;align-items:center;gap:24px;margin:0 0 20px;padding:16px;border:1px solid #E2E8F0;border-radius:10px}.dist-chart svg{width:150px;height:150px;flex:none}.dist-title{margin:0 0 8px;font-weight:600}.dist-legend{list-style:none;margin:0;padding:0;display:grid;gap:6px}.dist-legend li{display:flex;align-items:center;gap:8px;font-size:13px}.dist-swatch{width:10px;height:10px;border-radius:2px;flex:none}.dist-value{margin-left:auto;font-weight:600}' +
     '.is-missing{color:#94A3B8}' +
-    '.module-heading{margin:40px 0 18px;padding:20px 24px;border:0;border-radius:12px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 60%,#1E3A8A 100%);color:#fff;font-size:26px;font-weight:800;line-height:1.2}h2.takeaway-heading{color:#0F172A;border-bottom:2px solid #2563EB}' +
+    '.module-heading{margin:40px 0 18px;padding:20px 24px;border:0;border-radius:12px;background:linear-gradient(135deg,#0F172A 0%,#1E293B 60%,#1E3A8A 100%);color:#fff;font-size:26px;font-weight:800;line-height:1.2}h2.takeaway-heading{color:#0F172A}' +
     '.takeaway-box{margin:0 0 28px}.conclusion-box{padding:14px 20px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px}.conclusion-box>:first-child{margin-top:0}.conclusion-box>:last-child{margin-bottom:0}.action-box ol{margin:0;padding:0;list-style:none;counter-reset:action}.action-box ol>li{position:relative;min-height:30px;margin:0 0 14px;padding-left:44px;counter-increment:action}.action-box ol>li::before{content:counter(action);position:absolute;left:0;top:-1px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#2563EB;color:#fff;font-size:14px;font-weight:700}' +
     '@media print{body{background:#FFFFFF;padding:0}.wrap{border:none;padding:0}.table-scroll{overflow:visible}}';
   /** Baut ein eigenständiges HTML-Dokument (inkl. Styles und Sortier-Skript) für den Export. */
@@ -1808,8 +1808,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.5.7',
-  built: '2026-12-04T07:49:00+01:00'
+  number: '1.5.8',
+  built: '2026-12-04T12:55:00+01:00'
 };
 </script>
 </body>
