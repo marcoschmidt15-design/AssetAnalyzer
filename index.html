@@ -121,7 +121,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Fußzeile */
 .footer { max-width: 1480px; margin: 0 auto; padding: 0 32px 28px; }
-.footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.footer-inner { display: flex; justify-content: center; text-align: center; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .footer-inner strong { color: var(--text); font-weight: 600; }
 .footer-ver { display: inline-flex; align-items: center; gap: 10px; }
 .version-badge { background: var(--accent-soft); color: var(--accent); font-weight: 600; padding: 2px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
@@ -138,7 +138,7 @@ button { font-family: inherit; cursor: pointer; }
 .select, .extra { width: 100%; font-family: inherit; font-size: 14px; color: var(--text); background: #FFFFFF; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; transition: border-color .15s; }
 .select:hover, .extra:hover { border-color: #CBD5E1; }
 .select { appearance: none; padding-right: 36px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
-.extra { resize: vertical; min-height: 72px; line-height: 1.5; }
+.extra { resize: vertical; min-height: 170px; line-height: 1.5; }
 .extra::placeholder { color: #94A3B8; }
 .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 
@@ -286,6 +286,8 @@ button { font-family: inherit; cursor: pointer; }
 .analysis-content .action-box ol > li { position: relative; min-height: 30px; margin: 0 0 14px; padding-left: 44px; counter-increment: action; }
 .analysis-content .action-box ol > li::before { content: counter(action); position: absolute; left: 0; top: -1px; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #FFFFFF; font-size: 14px; font-weight: 700; }
 
+.btn-primary.is-completed:disabled { background: #CBD5E1; color: #64748B; cursor: not-allowed; }
+
 /* ---------- Responsive & Vollbild ---------- */
 html { -webkit-text-size-adjust: 100%; }
 body.scroll-locked { overflow: hidden; }
@@ -368,7 +370,7 @@ body.scroll-locked { overflow: hidden; }
   .confirm-dialog-actions button { width: 100%; justify-content: center; padding: 12px 14px; font-size: 14px; }
   .drawer-head, .drawer-foot { padding: 12px 14px; }
   .drawer-body { padding: 14px; }
-  .footer-inner { flex-direction: column; align-items: flex-start; }
+  .footer-inner { flex-direction: column; align-items: center; }
 }
 
 @media (max-width: 380px) {
@@ -401,7 +403,7 @@ body.scroll-locked { overflow: hidden; }
   <!-- ===== Steuerung: Dokument, Module, Einstellungen, Start ===== -->
 <aside class="sidebar">
     <section class="card card-body">
-      <h2 class="card-title">Dokument</h2>
+      <h2 class="card-title">Depotübersicht</h2>
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Datei auswählen">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
         <strong>Datei <span class="drag-only">hierher ziehen oder </span>auswählen</strong>
@@ -573,6 +575,7 @@ body.scroll-locked { overflow: hidden; }
   let analysisMarkdown = '';
   let statusTimer = null;
   let isBusy = false;
+  let isAnalysisCompleted = false; // nach erfolgreicher Analyse ist der Button gesperrt, bis ein Modul oder die Datei wechselt
 
   /* ---------- Alle Tabellen sortierbar (eigenständig, wird auch in HTML-Exporte eingebettet) ---------- */
   /** Macht jede Tabelle unterhalb von root per Klick auf die Kopfzeile sortierbar (Zahlen, Bewertungen, Text; Summenzeilen bleiben unten). */
@@ -910,7 +913,7 @@ body.scroll-locked { overflow: hidden; }
       updateSystemPromptLength();
       updateAnalyzeControls();
     }
-    moduleCheckboxes.forEach((c) => c.addEventListener('change', rebuildSystemPrompt));
+    moduleCheckboxes.forEach((c) => c.addEventListener('change', () => { isAnalysisCompleted = false; rebuildSystemPrompt(); }));
     dom.extra.addEventListener('input', rebuildSystemPrompt);
     dom.hideAmounts.addEventListener('change', () => { rebuildSystemPrompt(); if (analysisMarkdown) renderAnalysis(analysisMarkdown); });
 
@@ -1015,7 +1018,9 @@ body.scroll-locked { overflow: hidden; }
     /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand. */
     function updateAnalyzeControls() {
       const anyModule = moduleCheckboxes.some((c) => c.checked);
-      dom.analyzeButton.disabled = isBusy || !(uploadedFile && anyModule);
+      dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFile && anyModule);
+      dom.analyzeButton.classList.toggle('is-completed', isAnalysisCompleted && !isBusy);
+      dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Wähle ein Modul, um erneut zu analysieren.' : '';
       dom.fundamentalsButton.disabled = isBusy || (!uploadedFile && !fundamentals);
       if (!isBusy) dom.analyzeButton.textContent = 'Depot analysieren';
     }
@@ -1027,6 +1032,7 @@ body.scroll-locked { overflow: hidden; }
       if (f.size > MAX_UPLOAD_BYTES) { showError('Die Datei ist zu groß (' + formatFileSize(f.size) + '). Maximal 3 MB sind erlaubt.'); return; }
       if (fundamentals && fundamentals.file !== buildFileKey(f)) { fundamentals = null; renderFundamentals(); }
       uploadedFile = f;
+      isAnalysisCompleted = false;
       dom.fileName.textContent = f.name;
       dom.fileSize.textContent = formatFileSize(f.size);
       dom.dropzone.classList.add('hidden');
@@ -1037,6 +1043,7 @@ body.scroll-locked { overflow: hidden; }
     /** Entfernt die Datei und löscht die zugehörigen Fundamentaldaten. */
     function clearFile() {
       uploadedFile = null;
+      isAnalysisCompleted = false;
       dom.fileInput.value = '';
       dom.fileRow.classList.add('hidden');
       dom.dropzone.classList.remove('hidden');
@@ -1666,6 +1673,8 @@ body.scroll-locked { overflow: hidden; }
         analysisMarkdown = data.result;
         setAnalysisBusy(false);
         renderAnalysis(analysisMarkdown);
+        isAnalysisCompleted = true;
+        updateAnalyzeControls();
       } catch (err) {
         setAnalysisBusy(false);
         restoreResultView();
@@ -1808,8 +1817,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.5.8',
-  built: '2026-12-04T12:55:00+01:00'
+  number: '1.5.9',
+  built: '2026-12-05T02:17:00+01:00'
 };
 </script>
 </body>
