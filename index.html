@@ -309,6 +309,11 @@ button { font-family: inherit; cursor: pointer; }
 .marktstatus-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .marktstatus-dialog { width: min(780px, 94vw); }
 .marktstatus-dialog .marktstatus { margin: 0; padding: 18px 22px; }
+@media (max-width: 720px) {
+  .marktstatus-dialog .fundamentals-dialog-foot > span:first-child { display: none; }
+  .marktstatus-dialog .fundamentals-dialog-foot .fundamentals-actions { display: flex; justify-content: center; width: 100%; }
+  .marktstatus-dialog #marktstatusReloadButton { width: 100%; text-align: center; justify-content: center; }
+}
 
 /* ---------- Responsive & Vollbild ---------- */
 html { -webkit-text-size-adjust: 100%; }
@@ -1949,11 +1954,19 @@ Nenne 1 bis 3 konkrete Schritte mit Position, Maßnahme und Begründung. Gib sie
 
   modules: {
     modul_1: `[MODUL: EINZELWERTANALYSE & EINSTUFUNG]
-Analysiere jede einzelne Aktie und jeden ETF aus dem Dokument in einer übersichtlichen Tabelle und mit einer kurzen Begründung je Wert:
-1. Spalten der Tabelle: Wertpapier | Depotanteil (%) | Fundamentale Bewertung (günstig / fair / teuer) | KGV (aktuell) | Charttechnischer & strategischer Trend | Einstufung.
+Analysiere jede einzelne Aktie und jeden ETF aus dem Dokument. Lege den Schwerpunkt klar auf die Fundamentaldaten. Charttechnik ist nur ein Nebenaspekt.
+1. Spalten der Tabelle: Wertpapier | Depotanteil (%) | Fundamentale Bewertung (günstig / fair / teuer) | KGV (aktuell) | Umsatzwachstum | Gewinnwachstum | Analysteneinschätzung | Einstufung.
 2. Vergib für jeden Wert eine klare Einstufung aus genau diesen vier Stufen: Strong Buy, Buy, Hold, Sell.
-3. Begründe in 1–2 prägnanten Sätzen pro Position die charttechnische Verfassung (Trendstruktur, Unterstützungen/Widerstände) und die fundamentale Lage.
-4. Gib in der Spalte KGV (aktuell) das aktuelle Kurs-Gewinn-Verhältnis jeder Aktie an und beziehe es in die fundamentale Bewertung ein (Vergleich mit Branchendurchschnitt und historischem Durchschnitt des Werts). Bei ETFs gibst du das KGV des zugrunde liegenden Index an, bei Werten ohne sinnvolles KGV (z. B. negative Gewinne) "n/a". Kennzeichne geschätzte oder nicht tagesaktuelle Werte mit "~".`,
+3. Stütze die Einstufung zuerst auf die verifizierten Fundamentaldaten: KGV (aktuell und erwartet), PEG-Ratio, KBV, Umsatz- und Gewinnwachstum, Margen, Eigenkapitalrendite, Verschuldung, Free Cashflow und Umsatz-/EBIT-Verlauf der letzten drei Jahre.
+4. Schreibe pro Position einen ausführlichen Kommentar (4 bis 6 Sätze) unter der Tabelle. Gehe dabei ausdrücklich ein auf:
+   a) Umsatzwachstum: Entwicklung der letzten drei Jahre und Trend der Umsatzschätzung fürs Folgejahr,
+   b) Gewinnwachstum und Ertragskraft: Margen und EBIT-Entwicklung,
+   c) Zukunftsaussichten: Welche Faktoren Wachstum stützen oder bremsen könnten,
+   d) Analysteneinschätzungen: Konsens, Kursziel-Spanne und Lage des aktuellen Kurses darin.
+5. Charttechnik nur kurz (ein Satz), nur wenn Kursdaten im Dokument oder in den Fundamentaldaten vorhanden sind. Erfinde keine Chartmuster.
+6. Bei ETFs: Bewerte den Index bzw. die Anlageklasse über KGV, Rendite und Kosten. Die Analysteneinschätzung entfällt, schreibe dann "k. A.".
+7. Fehlt ein Wert in den Fundamentaldaten, schreibe "k. A." und schätze ihn nicht, außer mit "~" und klarer Kennzeichnung.
+8. Begründe die Einstufung am Ende jeder Position mit den drei wichtigsten Fundamentalargumenten.`,
 
     modul_2: `[MODUL: DIVIDENDENANALYSE]
 Führe eine detaillierte Dividenden-Auswertung des Portfolios durch (laufendes Jahr: ${CURRENT_YEAR}, nächstes Jahr: ${CURRENT_YEAR + 1}):
@@ -2000,8 +2013,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.9.3',
-  built: '2026-12-07T00:04:00+01:00'
+  number: '1.9.5',
+  built: '2026-12-07T00:10:00+01:00'
 };
 </script>
 <script>
