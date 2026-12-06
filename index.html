@@ -301,6 +301,8 @@ button { font-family: inherit; cursor: pointer; }
 .marktstatus-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .marktstatus-table td:first-child, .marktstatus-table th:first-child { white-space: nowrap; }
 .marktstatus-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.marktstatus-dialog { width: min(780px, 94vw); }
+.marktstatus-dialog .marktstatus { margin: 0; padding: 18px 22px; }
 
 /* ---------- Responsive & Vollbild ---------- */
 html { -webkit-text-size-adjust: 100%; }
@@ -436,7 +438,6 @@ body.scroll-locked { overflow: hidden; }
       </div>
       <button class="btn-secondary fundamentals-button" id="fundamentalsButton" type="button" disabled>🔍 Fundamentaldaten laden</button>
       <button class="btn-secondary fundamentals-btn marktstatus-btn" id="marktstatusButton" type="button">📈 Marktstatus laden</button>
-      <div id="marktstatus" class="marktstatus hidden" aria-live="polite"></div>
     </section>
     <section class="card card-body">
       <h2 class="card-title">Analyse-Module</h2>
@@ -502,6 +503,21 @@ body.scroll-locked { overflow: hidden; }
 </footer>
 
 <!-- ===== Dialog: Fundamentaldaten ===== -->
+<dialog class="fundamentals-dialog marktstatus-dialog" id="marktstatusDialog" aria-labelledby="marktstatusTitle">
+  <div class="fundamentals-dialog-inner" tabindex="-1">
+    <div class="fundamentals-dialog-head">
+      <div><h2 id="marktstatusTitle">Marktstatus</h2><div class="fundamentals-sub">Stimmung und Makro-Kontext</div></div>
+      <button class="btn-secondary" id="marktstatusCloseButton" type="button">Schließen</button>
+    </div>
+    <div class="fundamentals-scroll">
+      <div id="marktstatus" class="marktstatus" aria-live="polite"></div>
+    </div>
+    <div class="fundamentals-dialog-foot">
+      <span></span>
+      <span class="fundamentals-actions"><button class="btn-secondary" id="marktstatusReloadButton" type="button">Neu laden</button></span>
+    </div>
+  </div>
+</dialog>
 <dialog class="fundamentals-dialog" id="fundamentalsDialog" aria-labelledby="fundamentalsTitle">
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
@@ -1206,6 +1222,19 @@ body.scroll-locked { overflow: hidden; }
       box.classList.remove('hidden');
     }
 
+    /** Speicher für die zuletzt geladenen Marktdaten (nur im Arbeitsspeicher, wie die Fundamentaldaten). */
+    let marketStatusData = null;
+    /** Setzt Beschriftung und Farbe des Marktstatus-Buttons je nach Ladezustand. */
+    function refreshMarketStatusButton() {
+      const button = byId('marktstatusButton');
+      button.classList.toggle('ready', Boolean(marketStatusData));
+      button.textContent = marketStatusData ? '📊 Marktstatus anzeigen' : '📈 Marktstatus laden';
+    }
+    /** Öffnet das Marktstatus-Fenster, wenn Daten vorliegen, sonst lädt es die Daten. */
+    function onMarketStatusButtonClick() {
+      if (marketStatusData) byId('marktstatusDialog').showModal();
+      else loadMarketStatus();
+    }
     /** Lädt den Marktstatus über /api/market und zeigt ihn an; Fehler erscheinen als Hinweis, ohne die App zu stören. */
     async function loadMarketStatus() {
       const button = byId('marktstatusButton');
@@ -1216,10 +1245,11 @@ body.scroll-locked { overflow: hidden; }
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Fehler ' + response.status);
         renderMarketStatus(data);
-        button.textContent = '🔄 Marktstatus aktualisieren';
+        marketStatusData = data;
+        refreshMarketStatusButton();
       } catch (err) {
         showError('Marktstatus konnte nicht geladen werden: ' + err.message);
-        button.textContent = '📈 Marktstatus laden';
+        refreshMarketStatusButton();
       } finally {
         button.disabled = false;
       }
@@ -1832,7 +1862,10 @@ body.scroll-locked { overflow: hidden; }
     const tz = { timeZone: 'Europe/Berlin' };
     byId('footerBuilt').textContent = built.toLocaleDateString('de-DE', { dateStyle: 'long', ...tz }) + ', ' + built.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', ...tz }) + ' Uhr';
 
-    byId('marktstatusButton').addEventListener('click', loadMarketStatus);
+    byId('marktstatusButton').addEventListener('click', onMarketStatusButtonClick);
+    byId('marktstatusCloseButton').addEventListener('click', () => byId('marktstatusDialog').close());
+    byId('marktstatusReloadButton').addEventListener('click', () => { byId('marktstatusDialog').close(); loadMarketStatus(); });
+    byId('marktstatusDialog').addEventListener('click', (event) => { if (event.target === byId('marktstatusDialog')) byId('marktstatusDialog').close(); });
     renderFundamentals();
     rebuildSystemPrompt();
   }
@@ -1931,8 +1964,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.7.2',
-  built: '2026-12-06T18:56:00+01:00'
+  number: '1.7.3',
+  built: '2026-12-06T19:00:00+01:00'
 };
 </script>
 </body>
