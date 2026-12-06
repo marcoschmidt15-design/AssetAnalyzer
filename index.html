@@ -1182,6 +1182,24 @@ body.scroll-locked { overflow: hidden; }
       const clamped = Math.max(0, Math.min(100, score));
       return `hsl(${Math.round(clamped * 1.2)}, 72%, 36%)`;
     }
+    /** Stufenlose Farbe für den VIX: ab 12 grün, ab 35 tiefrot (hohe Schwankung = schlecht). */
+    function vixColor(price) {
+      const t = Math.max(0, Math.min(1, (price - 12) / (35 - 12)));
+      return `hsl(${Math.round(120 * (1 - t))}, 72%, ${Math.round(36 - 6 * t)}%)`;
+    }
+    /** Liefert die Farbe für eine Zelle der Marktstatus-Tabelle (Fear & Greed und VIX inkl. Vorwoche), sonst null. */
+    function markerColorFor(data, rowIndex, index) {
+      if (index !== 1 && index !== 2) return null;
+      if (rowIndex === 0) {
+        const value = index === 1 ? data.fearAndGreed?.score : data.fearAndGreed?.previousWeek;
+        return typeof value === 'number' ? fearGreedColor(value) : null;
+      }
+      if (rowIndex === 1) {
+        const value = index === 1 ? data.vix?.price : data.vix?.fiveDaysAgo;
+        return typeof value === 'number' ? vixColor(value) : null;
+      }
+      return null;
+    }
     /** Zeichnet Gesamtsignal, Tabelle und Quellenhinweis in den Marktstatus-Bereich. */
     function renderMarketStatus(data) {
       const box = byId('marktstatus');
@@ -1208,8 +1226,9 @@ body.scroll-locked { overflow: hidden; }
         cells.forEach((text, index) => {
           const td = document.createElement('td');
           td.textContent = text;
-          if (rowIndex === 0 && index === 1 && typeof data.fearAndGreed?.score === 'number') {
-            td.style.color = fearGreedColor(data.fearAndGreed.score);
+          const markerColor = markerColorFor(data, rowIndex, index);
+          if (markerColor) {
+            td.style.color = markerColor;
             td.style.fontWeight = '700';
           }
           if (index === 1 || index === 2) td.className = 'num';
@@ -1973,8 +1992,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.7.4',
-  built: '2026-12-06T19:04:00+01:00'
+  number: '1.7.5',
+  built: '2026-12-06T19:10:00+01:00'
 };
 </script>
 </body>
