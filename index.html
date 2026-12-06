@@ -290,7 +290,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Eingangsanimation: icon512.png 2 Sekunden, danach Fade zur App */
 .intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0D1528; transition: opacity .8s ease; }
-.intro img { width: 200px; max-width: 60vw; height: auto; }
+.intro img { width: 120px; max-width: 60vw; height: auto; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .intro { transition: none; } }
 
@@ -1958,7 +1958,7 @@ Analysiere jede einzelne Aktie und jeden ETF aus dem Dokument. Lege den Schwerpu
 1. Spalten der Tabelle: Wertpapier | Depotanteil (%) | Fundamentale Bewertung (günstig / fair / teuer) | KGV (aktuell) | Umsatzwachstum | Gewinnwachstum | Analysteneinschätzung | Einstufung.
 2. Vergib für jeden Wert eine klare Einstufung aus genau diesen vier Stufen: Strong Buy, Buy, Hold, Sell.
 3. Stütze die Einstufung zuerst auf die verifizierten Fundamentaldaten: KGV (aktuell und erwartet), PEG-Ratio, KBV, Umsatz- und Gewinnwachstum, Margen, Eigenkapitalrendite, Verschuldung, Free Cashflow und Umsatz-/EBIT-Verlauf der letzten drei Jahre.
-4. Schreibe pro Position einen ausführlichen Kommentar (4 bis 6 Sätze) unter der Tabelle. Gehe dabei ausdrücklich ein auf:
+4. Schreibe pro Position einen ausführlichen Kommentar (4 bis 6 Sätze) unter der Tabelle. Sortiere die Kommentare nach dem Volumen im Depot, beginnend mit dem größten Depotanteil (%) absteigend. Gehe dabei ausdrücklich ein auf:
    a) Umsatzwachstum: Entwicklung der letzten drei Jahre und Trend der Umsatzschätzung fürs Folgejahr,
    b) Gewinnwachstum und Ertragskraft: Margen und EBIT-Entwicklung,
    c) Zukunftsaussichten: Welche Faktoren Wachstum stützen oder bremsen könnten,
@@ -2013,8 +2013,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.9.5',
-  built: '2026-12-07T00:10:00+01:00'
+  number: '1.9.7',
+  built: '2026-12-07T00:20:00+01:00'
 };
 </script>
 <script>
