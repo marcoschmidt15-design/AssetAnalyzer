@@ -81,8 +81,8 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-button { width: 100%; justify-content: center; margin-top: 12px; transition: background .15s, border-color .15s, color .15s; }
 .fundamentals-button:disabled { opacity: .5; cursor: not-allowed; }
 .fundamentals-button .spinner { border-color: #CBD5E1; border-top-color: var(--accent); }
-.fundamentals-button.ready { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; font-weight: 600; }
-.fundamentals-button.ready:hover { background: #D1FAE5; border-color: #6EE7B7; }
+.fundamentals-button.ready, .marktstatus-btn.ready { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; font-weight: 600; }
+.fundamentals-button.ready:hover, .marktstatus-btn.ready:hover { background: #D1FAE5; border-color: #6EE7B7; }
 .fundamentals-dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(1120px, 94vw); max-height: 86vh; box-shadow: 0 24px 64px rgba(15, 23, 42, .25); color: var(--text); background: var(--card); }
 .fundamentals-dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .fundamentals-dialog-inner:focus { outline: none; }
@@ -1049,7 +1049,7 @@ body.scroll-locked { overflow: hidden; }
     function clearError() { dom.errorMessage.classList.add('hidden'); }
     /** Fingerabdruck dessen, was eine Analyse bestimmt: Datei, Modell, System-Prompt (Module, Zusatzanweisungen, Datenschutz) und Fundamentaldaten. */
     function createAnalysisSignature() {
-      return JSON.stringify([uploadedFile ? buildFileKey(uploadedFile) : null, dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null]);
+      return JSON.stringify([uploadedFile ? buildFileKey(uploadedFile) : null, dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null, marketStatusData ? marketStatusData.fetchedAt : null]);
     }
     /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand; der Analyse-Button ist nach einer Analyse grau, bis sich die Auswahl ändert. */
     function updateAnalyzeControls() {
@@ -1836,7 +1836,8 @@ body.scroll-locked { overflow: hidden; }
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             fileBase64, mimeType: uploadedFile.type, systemPrompt, model: dom.model.value,
-            fundamentalsData: fundamentals ? { fetchedAt: fundamentals.fetchedAt, data: fundamentals.data } : undefined
+            fundamentalsData: fundamentals ? { fetchedAt: fundamentals.fetchedAt, data: fundamentals.data } : undefined,
+            marketStatus: marketStatusData || undefined
           })
         });
         const data = await res.json().catch(() => ({}));
@@ -1992,8 +1993,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.7.6',
-  built: '2026-12-06T19:13:00+01:00'
+  number: '1.8.0',
+  built: '2026-12-06T19:38:00+01:00'
 };
 </script>
 </body>
