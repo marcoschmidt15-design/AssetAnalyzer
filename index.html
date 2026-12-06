@@ -575,7 +575,7 @@ body.scroll-locked { overflow: hidden; }
   let analysisMarkdown = '';
   let statusTimer = null;
   let isBusy = false;
-  let isAnalysisCompleted = false; // nach erfolgreicher Analyse ist der Button gesperrt, bis ein Modul oder die Datei wechselt
+  let completedAnalysisSignature = null; // Stand der letzten erfolgreichen Analyse: der Button bleibt gesperrt, bis sich Datei, Auswahl, Modell, Anweisungen oder Fundamentaldaten ändern
 
   /* ---------- Alle Tabellen sortierbar (eigenständig, wird auch in HTML-Exporte eingebettet) ---------- */
   /** Macht jede Tabelle unterhalb von root per Klick auf die Kopfzeile sortierbar (Zahlen, Bewertungen, Text; Summenzeilen bleiben unten). */
@@ -913,7 +913,8 @@ body.scroll-locked { overflow: hidden; }
       updateSystemPromptLength();
       updateAnalyzeControls();
     }
-    moduleCheckboxes.forEach((c) => c.addEventListener('change', () => { isAnalysisCompleted = false; rebuildSystemPrompt(); }));
+    moduleCheckboxes.forEach((c) => c.addEventListener('change', rebuildSystemPrompt));
+    dom.model.addEventListener('change', updateAnalyzeControls);
     dom.extra.addEventListener('input', rebuildSystemPrompt);
     dom.hideAmounts.addEventListener('change', () => { rebuildSystemPrompt(); if (analysisMarkdown) renderAnalysis(analysisMarkdown); });
 
@@ -988,7 +989,7 @@ body.scroll-locked { overflow: hidden; }
       const s = e.target.closest && e.target.closest('.masked');
       if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleMaskedValue(s); }
     });
-    dom.systemPromptField.addEventListener('input', updateSystemPromptLength);
+    dom.systemPromptField.addEventListener('input', () => { updateSystemPromptLength(); updateAnalyzeControls(); });
     byId('resetPromptButton').addEventListener('click', rebuildSystemPrompt);
 
     /* ---------- Drawer ---------- */
@@ -1015,12 +1016,17 @@ body.scroll-locked { overflow: hidden; }
       dom.errorMessage.classList.remove('hidden');
     }
     function clearError() { dom.errorMessage.classList.add('hidden'); }
-    /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand. */
+    /** Fingerabdruck dessen, was eine Analyse bestimmt: Datei, Modell, System-Prompt (Module, Zusatzanweisungen, Datenschutz) und Fundamentaldaten. */
+    function createAnalysisSignature() {
+      return JSON.stringify([uploadedFile ? buildFileKey(uploadedFile) : null, dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null]);
+    }
+    /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand; der Analyse-Button ist nach einer Analyse grau, bis sich die Auswahl ändert. */
     function updateAnalyzeControls() {
       const anyModule = moduleCheckboxes.some((c) => c.checked);
+      const isAnalysisCompleted = completedAnalysisSignature !== null && completedAnalysisSignature === createAnalysisSignature();
       dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFile && anyModule);
       dom.analyzeButton.classList.toggle('is-completed', isAnalysisCompleted && !isBusy);
-      dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Wähle ein Modul, um erneut zu analysieren.' : '';
+      dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Ändere Module, Modell oder Anweisungen, um erneut zu analysieren.' : '';
       dom.fundamentalsButton.disabled = isBusy || (!uploadedFile && !fundamentals);
       if (!isBusy) dom.analyzeButton.textContent = 'Depot analysieren';
     }
@@ -1032,7 +1038,7 @@ body.scroll-locked { overflow: hidden; }
       if (f.size > MAX_UPLOAD_BYTES) { showError('Die Datei ist zu groß (' + formatFileSize(f.size) + '). Maximal 3 MB sind erlaubt.'); return; }
       if (fundamentals && fundamentals.file !== buildFileKey(f)) { fundamentals = null; renderFundamentals(); }
       uploadedFile = f;
-      isAnalysisCompleted = false;
+      completedAnalysisSignature = null;
       dom.fileName.textContent = f.name;
       dom.fileSize.textContent = formatFileSize(f.size);
       dom.dropzone.classList.add('hidden');
@@ -1043,7 +1049,7 @@ body.scroll-locked { overflow: hidden; }
     /** Entfernt die Datei und löscht die zugehörigen Fundamentaldaten. */
     function clearFile() {
       uploadedFile = null;
-      isAnalysisCompleted = false;
+      completedAnalysisSignature = null;
       dom.fileInput.value = '';
       dom.fileRow.classList.add('hidden');
       dom.dropzone.classList.remove('hidden');
@@ -1673,7 +1679,7 @@ body.scroll-locked { overflow: hidden; }
         analysisMarkdown = data.result;
         setAnalysisBusy(false);
         renderAnalysis(analysisMarkdown);
-        isAnalysisCompleted = true;
+        completedAnalysisSignature = createAnalysisSignature();
         updateAnalyzeControls();
       } catch (err) {
         setAnalysisBusy(false);
@@ -1817,8 +1823,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.5.9',
-  built: '2026-12-05T02:17:00+01:00'
+  number: '1.6.0',
+  built: '2026-12-06T01:22:00+01:00'
 };
 </script>
 </body>
