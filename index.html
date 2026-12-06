@@ -241,10 +241,10 @@ button { font-family: inherit; cursor: pointer; }
 .isin-chip.copied::after { content: ' ✓ kopiert'; font-family: inherit; color: #15803D; }
 @media (max-width: 720px) { .dist-chart { flex-direction: column; align-items: flex-start; } }
 
-/* Hauptbutton: einziges orangefarbenes Element */
-.btn-primary { background: #EA580C; }
-.btn-primary:hover:not(:disabled) { background: #C2410C; }
-.btn-primary:disabled { background: #FDBA74; }
+/* Hauptbutton in Bernstein #E6A13C (dunkle Schrift für Lesbarkeit) */
+.btn-primary { background: #E6A13C; color: #1F1A12; }
+.btn-primary:hover:not(:disabled) { background: #D18E2C; }
+.btn-primary:disabled { background: #E2E8F0; color: #94A3B8; }
 
 /* Fundamentaldaten: weitere Kennzahlen */
 .fundamentals-table td.is-missing, .is-missing { color: var(--muted); }
@@ -1993,8 +1993,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.8.0',
-  built: '2026-12-06T19:38:00+01:00'
+  number: '1.8.2',
+  built: '2026-12-06T19:49:00+01:00'
 };
 </script>
 </body>
