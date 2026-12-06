@@ -55,6 +55,36 @@ function buildFundamentalsPromptBlock(verifiedFundamentals) {
   );
 }
 
+/** Übernimmt nur die Marktwerte als Zahlen bzw. kurze Texte (keine freien Texte ins Prompt schleusen). */
+function sanitizeMarketStatus(input) {
+  if (!input || typeof input !== 'object') return null;
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const quote = (q) => (q && typeof q === 'object' ? { price: num(q.price), fiveDaysAgo: num(q.fiveDaysAgo) } : null);
+  const fng = input.fearAndGreed && typeof input.fearAndGreed === 'object' ? input.fearAndGreed : null;
+  const market = {
+    signal: typeof input.signal === 'string' ? input.signal.slice(0, 20) : 'UNKNOWN',
+    fearAndGreed: fng ? { score: num(fng.score), rating: typeof fng.rating === 'string' ? fng.rating.slice(0, 30) : null, previousWeek: num(fng.previousWeek) } : null,
+    vix: quote(input.vix),
+    us10y: quote(input.us10y),
+    sp500: quote(input.sp500),
+  };
+  const date = new Date(input.fetchedAt);
+  market.stand = Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE');
+  return market;
+}
+
+/** Baut den Prompt-Abschnitt mit den aktuellen Marktdaten (Stimmung und Makro-Kontext). */
+function buildMarketPromptBlock(market) {
+  return (
+    `AKTUELLE MARKTDATEN (Stand: ${market.stand}): ` +
+    'Nutze diese Werte für die Einordnung der Marktlage, des Risikos und der Einstiegszeitpunkte (insbesondere im Szenario- und Risikomodul). ' +
+    'Signal EXTREME_FEAR bedeutet antizyklische Chancen prüfen, EXTREME_GREED bedeutet Vorsicht bei Neueinstiegen. ' +
+    'fearAndGreed.score ist der CNN Fear & Greed Index (0 bis 100), vix.price der VIX-Schwankungsindex, us10y.price die Rendite der US-Staatsanleihe mit 10 Jahren in Prozent, sp500.price der S&P 500. ' +
+    'Vergleichswerte von vor einer Woche stehen in previousWeek bzw. fiveDaysAgo. Werte mit null sind nicht verfügbar; erfinde sie nicht: ' +
+    JSON.stringify(market)
+  );
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -75,7 +105,7 @@ export default async function handler(req, res) {
     }
   }
 
-  const { fileBase64, mimeType, systemPrompt, model, fundamentalsData } = body || {};
+  const { fileBase64, mimeType, systemPrompt, model, fundamentalsData, marketStatus } = body || {};
   const selectedModel = model || DEFAULT_MODEL;
 
   if (!ALLOWED_MODELS.includes(selectedModel)) {
@@ -95,7 +125,9 @@ export default async function handler(req, res) {
   }
 
   const verifiedFundamentals = sanitizeFundamentals(fundamentalsData);
-  const systemPromptWithFundamentals = verifiedFundamentals ? `${systemPrompt}\n\n${buildFundamentalsPromptBlock(verifiedFundamentals)}` : systemPrompt;
+  const verifiedMarket = sanitizeMarketStatus(marketStatus);
+  let systemPromptWithFundamentals = verifiedFundamentals ? `${systemPrompt}\n\n${buildFundamentalsPromptBlock(verifiedFundamentals)}` : systemPrompt;
+  if (verifiedMarket) systemPromptWithFundamentals += `\n\n${buildMarketPromptBlock(verifiedMarket)}`;
 
   const geminiRequestBody = {
     systemInstruction: { parts: [{ text: systemPromptWithFundamentals }] },
