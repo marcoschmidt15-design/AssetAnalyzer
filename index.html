@@ -288,6 +288,20 @@ button { font-family: inherit; cursor: pointer; }
 
 .btn-primary.is-completed:disabled { background: #CBD5E1; color: #64748B; cursor: not-allowed; }
 
+/* Marktstatus */
+.marktstatus-btn { width: 100%; justify-content: center; }
+.marktstatus { margin-top: 12px; }
+.marktstatus-signal { display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.marktstatus-signal.is-fear { background: #DCFCE7; color: #166534; }
+.marktstatus-signal.is-greed { background: #FEE2E2; color: #991B1B; }
+.marktstatus-signal.is-neutral, .marktstatus-signal.is-unknown { background: #F1F5F9; color: #334155; }
+.marktstatus-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.marktstatus-table th { text-align: left; font-weight: 600; background: #F1F5F9; padding: 7px 8px; white-space: nowrap; }
+.marktstatus-table td { padding: 7px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+.marktstatus-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.marktstatus-table td:first-child, .marktstatus-table th:first-child { white-space: nowrap; }
+.marktstatus-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+
 /* ---------- Responsive & Vollbild ---------- */
 html { -webkit-text-size-adjust: 100%; }
 body.scroll-locked { overflow: hidden; }
@@ -421,8 +435,9 @@ body.scroll-locked { overflow: hidden; }
         <button class="btn-link" id="removeFileButton" type="button">Entfernen</button>
       </div>
       <button class="btn-secondary fundamentals-button" id="fundamentalsButton" type="button" disabled>🔍 Fundamentaldaten laden</button>
+      <button class="btn-secondary fundamentals-btn marktstatus-btn" id="marktstatusButton" type="button">📈 Marktstatus laden</button>
+      <div id="marktstatus" class="marktstatus hidden" aria-live="polite"></div>
     </section>
-
     <section class="card card-body">
       <h2 class="card-title">Analyse-Module</h2>
       <label class="module"><input type="checkbox" data-module="modul_1" checked><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Einstufung, KGV, Trend</span></div></label>
@@ -1044,7 +1059,8 @@ body.scroll-locked { overflow: hidden; }
       dom.dropzone.classList.add('hidden');
       dom.fileRow.classList.remove('hidden');
       updateAnalyzeControls();
-      if (!fundamentals && f.type === 'application/pdf') startFundamentalsLoad();
+      const fundamentalsLoad = !fundamentals && f.type === 'application/pdf' ? startFundamentalsLoad() : Promise.resolve();
+      fundamentalsLoad.then(loadMarketStatus);
     }
     /** Entfernt die Datei und löscht die zugehörigen Fundamentaldaten. */
     function clearFile() {
@@ -1118,6 +1134,97 @@ body.scroll-locked { overflow: hidden; }
     const MISSING_TEXT = 'k. A.';
     const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
     /** Formatiert eine Zahl im deutschen Format; „–“ bei fehlenden Werten. */
+    /* ---------- Marktstatus: Fear & Greed, VIX, US-Rendite, S&P 500 ---------- */
+    const MARKET_SIGNAL_LABELS = {
+      EXTREME_FEAR: { text: 'Extreme Angst', hint: 'Antizyklische Einstiege prüfen', cssClass: 'is-fear' },
+      EXTREME_GREED: { text: 'Extreme Gier', hint: 'Markt überhitzt, Vorsicht bei Neueinstiegen', cssClass: 'is-greed' },
+      NEUTRAL: { text: 'Neutral', hint: 'Fokus auf Fundamentaldaten und Einzeltitel', cssClass: 'is-neutral' },
+      UNKNOWN: { text: 'Unbekannt', hint: 'Keine Marktdaten verfügbar', cssClass: 'is-unknown' },
+    };
+    const CNN_RATING_LABELS = { 'extreme fear': 'Extreme Angst', fear: 'Angst', neutral: 'Neutral', greed: 'Gier', 'extreme greed': 'Extreme Gier' };
+
+    /** Baut die Zeilen der Marktstatus-Tabelle: [Indikator, aktueller Wert, Vorwoche/Vergleich, Einordnung]. */
+    function buildMarketRows(data) {
+      const fng = data.fearAndGreed || {};
+      const vix = data.vix || {};
+      const us10y = data.us10y || {};
+      const sp500 = data.sp500 || {};
+      const fngRating = fng.rating ? CNN_RATING_LABELS[fng.rating.toLowerCase()] || fng.rating : null;
+      const fngClass = fng.score == null ? '–' : fng.score <= 25 ? 'Antizyklische Chance prüfen' : fng.score >= 75 ? 'Überhitzt, Vorsicht' : 'Ausgeglichen';
+      const vixClass = vix.price == null ? '–' : vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig, Vorsicht' : 'Normal';
+      const spChange = sp500.price != null && sp500.fiveDaysAgo ? ((sp500.price - sp500.fiveDaysAgo) / sp500.fiveDaysAgo) * 100 : null;
+      return [
+        ['Fear & Greed Index', fng.score == null ? '–' : formatNumber(fng.score, 1) + (fngRating ? ' · ' + fngRating : ''), formatNumber(fng.previousWeek, 1), fngClass],
+        ['VIX (Volatilität)', formatNumber(vix.price), formatNumber(vix.fiveDaysAgo), vixClass],
+        ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
+        ['S&P 500', formatNumber(sp500.price), formatNumber(sp500.fiveDaysAgo), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
+      ];
+    }
+
+    /** Zeichnet Gesamtsignal, Tabelle und Quellenhinweis in den Marktstatus-Bereich. */
+    function renderMarketStatus(data) {
+      const box = byId('marktstatus');
+      box.textContent = '';
+      const signal = MARKET_SIGNAL_LABELS[data.signal] || MARKET_SIGNAL_LABELS.UNKNOWN;
+      const badge = document.createElement('div');
+      badge.className = 'marktstatus-signal ' + signal.cssClass;
+      badge.textContent = 'Gesamtsignal: ' + signal.text + ' · ' + signal.hint;
+
+      const table = document.createElement('table');
+      table.className = 'marktstatus-table';
+      const headerRow = document.createElement('tr');
+      ['Indikator', 'Aktueller Wert', 'Vorwoche / Vergleich', 'Einordnung'].forEach((label, index) => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        if (index === 1 || index === 2) th.className = 'num';
+        headerRow.appendChild(th);
+      });
+      const thead = document.createElement('thead');
+      thead.appendChild(headerRow);
+      const tbody = document.createElement('tbody');
+      buildMarketRows(data).forEach((cells) => {
+        const tr = document.createElement('tr');
+        cells.forEach((text, index) => {
+          const td = document.createElement('td');
+          td.textContent = text;
+          if (index === 1 || index === 2) td.className = 'num';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.append(thead, tbody);
+      const scroll = document.createElement('div');
+      scroll.className = 'table-wrap';
+      scroll.appendChild(table);
+
+      const note = document.createElement('p');
+      note.className = 'marktstatus-note';
+      const stamp = new Date(data.fetchedAt);
+      note.textContent = 'Quelle: CNN, Yahoo Finance · Stand: ' + (Number.isNaN(stamp.getTime()) ? 'unbekannt' : stamp.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })) +
+        (data.errors && data.errors.length ? ' · Nicht abrufbar: ' + data.errors.join('; ') : '');
+      box.append(badge, scroll, note);
+      box.classList.remove('hidden');
+    }
+
+    /** Lädt den Marktstatus über /api/market und zeigt ihn an; Fehler erscheinen als Hinweis, ohne die App zu stören. */
+    async function loadMarketStatus() {
+      const button = byId('marktstatusButton');
+      button.disabled = true;
+      button.textContent = 'Lade Marktdaten …';
+      try {
+        const response = await fetch('/api/market');
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Fehler ' + response.status);
+        renderMarketStatus(data);
+        button.textContent = '🔄 Marktstatus aktualisieren';
+      } catch (err) {
+        showError('Marktstatus konnte nicht geladen werden: ' + err.message);
+        button.textContent = '📈 Marktstatus laden';
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     function formatNumber(v, d = 2) {
       return typeof v === 'number' ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
     }
@@ -1725,6 +1832,7 @@ body.scroll-locked { overflow: hidden; }
     const tz = { timeZone: 'Europe/Berlin' };
     byId('footerBuilt').textContent = built.toLocaleDateString('de-DE', { dateStyle: 'long', ...tz }) + ', ' + built.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', ...tz }) + ' Uhr';
 
+    byId('marktstatusButton').addEventListener('click', loadMarketStatus);
     renderFundamentals();
     rebuildSystemPrompt();
   }
@@ -1823,8 +1931,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.6.0',
-  built: '2026-12-06T01:22:00+01:00'
+  number: '1.7.2',
+  built: '2026-12-06T18:56:00+01:00'
 };
 </script>
 </body>
