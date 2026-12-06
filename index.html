@@ -1177,6 +1177,11 @@ body.scroll-locked { overflow: hidden; }
       ];
     }
 
+    /** Stufenlose Farbe für den Fear & Greed Score: 0 = Rot (Hue 0), 50 = Gelb, 100 = Grün (Hue 120). */
+    function fearGreedColor(score) {
+      const clamped = Math.max(0, Math.min(100, score));
+      return `hsl(${Math.round(clamped * 1.2)}, 72%, 36%)`;
+    }
     /** Zeichnet Gesamtsignal, Tabelle und Quellenhinweis in den Marktstatus-Bereich. */
     function renderMarketStatus(data) {
       const box = byId('marktstatus');
@@ -1198,11 +1203,15 @@ body.scroll-locked { overflow: hidden; }
       const thead = document.createElement('thead');
       thead.appendChild(headerRow);
       const tbody = document.createElement('tbody');
-      buildMarketRows(data).forEach((cells) => {
+      buildMarketRows(data).forEach((cells, rowIndex) => {
         const tr = document.createElement('tr');
         cells.forEach((text, index) => {
           const td = document.createElement('td');
           td.textContent = text;
+          if (rowIndex === 0 && index === 1 && typeof data.fearAndGreed?.score === 'number') {
+            td.style.color = fearGreedColor(data.fearAndGreed.score);
+            td.style.fontWeight = '700';
+          }
           if (index === 1 || index === 2) td.className = 'num';
           tr.appendChild(td);
         });
@@ -1964,8 +1973,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.7.3',
-  built: '2026-12-06T19:00:00+01:00'
+  number: '1.7.4',
+  built: '2026-12-06T19:04:00+01:00'
 };
 </script>
 </body>
