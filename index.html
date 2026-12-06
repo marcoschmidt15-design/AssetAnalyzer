@@ -288,7 +288,7 @@ button { font-family: inherit; cursor: pointer; }
 
 .btn-primary.is-completed:disabled { background: #CBD5E1; color: #64748B; cursor: not-allowed; }
 
-/* Eingangsanimation: entry.gif 3 Sekunden, danach Fade zur App */
+/* Eingangsanimation: icon512.png 2 Sekunden, danach Fade zur App */
 .intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0D1528; transition: opacity .8s ease; }
 .intro img { max-width: min(560px, 80vw); max-height: 70vh; height: auto; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
@@ -408,7 +408,7 @@ body.scroll-locked { overflow: hidden; }
 </style>
 </head>
 <body>
-<div class="intro" id="intro" aria-hidden="true"><img src="entry.gif" alt="" onerror="this.parentNode.remove()"></div>
+<div class="intro" id="intro" aria-hidden="true"><img src="icon512.png" alt="" onerror="this.parentNode.remove()"></div>
 
 <!-- ===== Kopfzeile ===== -->
 <header class="nav">
@@ -444,7 +444,7 @@ body.scroll-locked { overflow: hidden; }
         <button class="btn-link" id="removeFileButton" type="button">Entfernen</button>
       </div>
       <button class="btn-secondary fundamentals-button" id="fundamentalsButton" type="button" disabled>🔍 Fundamentaldaten laden</button>
-      <button class="btn-secondary fundamentals-btn marktstatus-btn" id="marktstatusButton" type="button">📈 Marktstatus laden</button>
+      <button class="btn-secondary fundamentals-btn marktstatus-btn" id="marktstatusButton" type="button">🔍 Marktstatus laden</button>
     </section>
     <section class="card card-body">
       <h2 class="card-title">Analyse-Module</h2>
@@ -1263,7 +1263,7 @@ body.scroll-locked { overflow: hidden; }
     function refreshMarketStatusButton() {
       const button = byId('marktstatusButton');
       button.classList.toggle('ready', Boolean(marketStatusData));
-      button.textContent = marketStatusData ? '📊 Marktstatus anzeigen' : '📈 Marktstatus laden';
+      button.textContent = marketStatusData ? '📊 Marktstatus anzeigen' : '🔍 Marktstatus laden';
     }
     /** Öffnet das Marktstatus-Fenster, wenn Daten vorliegen, sonst lädt es die Daten. */
     function onMarketStatusButtonClick() {
@@ -2000,19 +2000,19 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.9.0',
-  built: '2026-12-06T23:42:00+01:00'
+  number: '1.9.2',
+  built: '2026-12-06T23:50:00+01:00'
 };
 </script>
 <script>
-// Eingangsanimation: 3 Sekunden anzeigen, dann Fade zur App
+// Eingangsanimation: 2 Sekunden anzeigen, dann Fade zur App
 (function () {
   var intro = document.getElementById('intro');
   if (!intro) return;
   setTimeout(function () {
     intro.classList.add('is-leaving');
     setTimeout(function () { intro.remove(); }, 900);
-  }, 3000);
+  }, 2000);
 })();
 </script>
 </body>
