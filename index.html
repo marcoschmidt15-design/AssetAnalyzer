@@ -1171,7 +1171,7 @@ body.scroll-locked { overflow: hidden; }
       const spChange = sp500.price != null && sp500.fiveDaysAgo ? ((sp500.price - sp500.fiveDaysAgo) / sp500.fiveDaysAgo) * 100 : null;
       return [
         ['Fear & Greed Index', fng.score == null ? '–' : formatNumber(fng.score, 1) + (fngRating ? ' · ' + fngRating : ''), formatNumber(fng.previousWeek, 1), fngClass],
-        ['VIX (Volatilität)', formatNumber(vix.price), formatNumber(vix.fiveDaysAgo), vixClass],
+        ['VIX (Volatilität)', vix.price == null ? '–' : formatNumber(vix.price) + ' · ' + (vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig' : 'Normal'), formatNumber(vix.fiveDaysAgo), vixClass],
         ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
         ['S&P 500', formatNumber(sp500.price), formatNumber(sp500.fiveDaysAgo), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
       ];
@@ -1212,7 +1212,7 @@ body.scroll-locked { overflow: hidden; }
       const table = document.createElement('table');
       table.className = 'marktstatus-table';
       const headerRow = document.createElement('tr');
-      ['Indikator', 'Aktueller Wert', 'Vorwoche / Vergleich', 'Einordnung'].forEach((label, index) => {
+      ['Indikator', 'Aktueller Wert', 'Vorwoche', 'Einordnung'].forEach((label, index) => {
         const th = document.createElement('th');
         th.textContent = label;
         if (index === 1 || index === 2) th.className = 'num';
@@ -1992,8 +1992,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.7.5',
-  built: '2026-12-06T19:10:00+01:00'
+  number: '1.7.6',
+  built: '2026-12-06T19:13:00+01:00'
 };
 </script>
 </body>
