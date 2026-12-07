@@ -8,6 +8,7 @@ const DEFAULT_MODEL = 'gemini-3.8-flash';
 const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 // Vercel erlaubt ca. 4,5 MB Request-Body; Base64 ist ~33 % größer als die Originaldatei.
 const MAX_BASE64_LENGTH = 4.2 * 1024 * 1024;
+const MAX_FILES = 5;
 
 export const maxDuration = 60;
 
@@ -105,20 +106,32 @@ export default async function handler(req, res) {
     }
   }
 
-  const { fileBase64, mimeType, systemPrompt, model, fundamentalsData, marketStatus } = body || {};
+  const { files: rawFiles, fileBase64: legacyBase64, mimeType: legacyMimeType, systemPrompt, model, fundamentalsData, marketStatus } = body || {};
+  // Neu: mehrere Dateien als "files"; ältere Clients senden eine einzelne Datei
+  const files = Array.isArray(rawFiles) ? rawFiles : legacyBase64 ? [{ fileBase64: legacyBase64, mimeType: legacyMimeType }] : [];
   const selectedModel = model || DEFAULT_MODEL;
 
   if (!ALLOWED_MODELS.includes(selectedModel)) {
     return res.status(400).json({ error: 'Unbekanntes Modell. Erlaubt: ' + ALLOWED_MODELS.join(', ') + '.' });
   }
-  if (!fileBase64 || typeof fileBase64 !== 'string') {
+  if (files.length === 0) {
     return res.status(400).json({ error: 'Es wurde keine Datei übermittelt.' });
   }
-  if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
-    return res.status(400).json({ error: 'Dateityp nicht unterstützt. Erlaubt sind PDF, PNG und JPG.' });
+  if (files.length > MAX_FILES) {
+    return res.status(400).json({ error: `Zu viele Dateien (maximal ${MAX_FILES}).` });
   }
-  if (fileBase64.length > MAX_BASE64_LENGTH) {
-    return res.status(413).json({ error: 'Die Datei ist zu groß. Bitte lade eine Datei mit maximal ca. 3 MB hoch.' });
+  let totalBase64Length = 0;
+  for (const file of files) {
+    if (!file || typeof file.fileBase64 !== 'string' || !file.fileBase64) {
+      return res.status(400).json({ error: 'Eine der Dateien ist leer oder ungültig.' });
+    }
+    if (!ALLOWED_MIME_TYPES.includes(file.mimeType)) {
+      return res.status(400).json({ error: 'Dateityp nicht unterstützt. Erlaubt sind PDF, PNG und JPG.' });
+    }
+    totalBase64Length += file.fileBase64.length;
+  }
+  if (totalBase64Length > MAX_BASE64_LENGTH) {
+    return res.status(413).json({ error: 'Die Dateien sind zusammen zu groß (maximal ca. 4 MB).' });
   }
   if (!systemPrompt || typeof systemPrompt !== 'string' || !systemPrompt.trim()) {
     return res.status(400).json({ error: 'Der System-Prompt ist leer.' });
@@ -135,8 +148,10 @@ export default async function handler(req, res) {
       {
         role: 'user',
         parts: [
-          { inlineData: { mimeType, data: fileBase64 } },
-          { text: 'Analysiere das hochgeladene Dokument gemäß deinen Anweisungen.' },
+          ...files.map((file) => ({ inlineData: { mimeType: file.mimeType, data: file.fileBase64 } })),
+          { text: files.length > 1
+            ? 'Analysiere alle hochgeladenen Dokumente gemeinsam als zusammengehöriges Depot gemäß deinen Anweisungen.'
+            : 'Analysiere das hochgeladene Dokument gemäß deinen Anweisungen.' },
         ],
       },
     ],
