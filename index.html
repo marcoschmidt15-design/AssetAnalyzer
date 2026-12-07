@@ -295,6 +295,16 @@ button { font-family: inherit; cursor: pointer; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .intro { transition: none; } }
 
+/* Textdatei für zusätzliche Anweisungen: bewusst unauffällig */
+.instruction-file-button { display: block; margin: 6px 0 0 auto; padding: 2px 4px; font-size: 12px; color: var(--accent); background: none; }
+.instruction-file-button:hover, .instruction-file-button:focus-visible { color: var(--accent-dark); background: none; }
+.instruction-file-button.is-done, .instruction-file-button.is-done:hover { color: #15803D; background: none; font-size: 14px; font-weight: 700; }
+
+/* Mehrere Dateien */
+.file-list { display: grid; gap: 8px; }
+.add-file-button { width: 100%; margin-top: 8px; justify-content: center; }
+.add-file-plus { font-size: 16px; font-weight: 700; margin-right: 2px; }
+
 /* Marktstatus */
 .marktstatus-btn { width: 100%; justify-content: center; margin-top: 10px; }
 .marktstatus { margin-top: 12px; }
@@ -436,19 +446,11 @@ body.scroll-locked { overflow: hidden; }
       <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Datei auswählen">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
         <strong>Datei <span class="drag-only">hierher ziehen oder </span>auswählen</strong>
-        <small>PDF, PNG oder JPG · max. 3 MB</small>
+        <small>PDF, PNG oder JPG · mehrere Dateien möglich</small>
       </div>
-      <input type="file" id="fileInput" accept="application/pdf,image/png,image/jpeg" class="hidden">
-      <div class="file-row hidden" id="fileRow">
-        <div class="file-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
-        </div>
-        <div class="file-meta">
-          <div class="file-name" id="fileName"></div>
-          <div class="file-size" id="fileSize"></div>
-        </div>
-        <button class="btn-link" id="removeFileButton" type="button">Entfernen</button>
-      </div>
+      <input type="file" id="fileInput" accept="application/pdf,image/png,image/jpeg" class="hidden" multiple>
+      <div class="file-list hidden" id="fileList"></div>
+      <button class="btn-secondary add-file-button hidden" id="addFileButton" type="button"><span class="add-file-plus">+</span> Datei hinzufügen</button>
       <div class="error hidden" id="errorMessage" role="alert"></div>
     <button class="btn-secondary fundamentals-button" id="fundamentalsButton" type="button" disabled>🔍 Fundamentaldaten laden</button>
       <button class="btn-secondary fundamentals-btn marktstatus-btn" id="marktstatusButton" type="button">🔍 Marktstatus laden</button>
@@ -480,6 +482,9 @@ body.scroll-locked { overflow: hidden; }
     <section class="card card-body sm">
       <h2 class="card-title">Zusätzliche Anweisungen <span style="font-weight:400;color:var(--muted)">(Optional)</span></h2>
       <textarea class="extra" id="additionalInstructions" placeholder="z. B. Fokus auf Dividendenwerte, Horizont 10 Jahre …"></textarea>
+      <div class="error hidden" id="instructionError" role="alert"></div>
+      <button class="btn-link instruction-file-button" id="instructionFileButton" type="button">Aus Textdatei übernehmen</button>
+      <input type="file" id="instructionFileInput" accept=".txt,.md,.html,.htm,text/plain,text/html,text/markdown" class="hidden">
     </section>
 
     <button class="btn-primary" id="analyzeButton" type="button" disabled>Depot analysieren</button>
@@ -615,7 +620,7 @@ body.scroll-locked { overflow: hidden; }
   const MIN_PDF_TEXT_LENGTH = 50;      // darunter gilt ein PDF als Scan/Bild
   const STATUS_STEP_INTERVAL_MS = 4000; // Wechsel der Statusmeldungen während der Analyse
 
-  let uploadedFile = null;
+  let uploadedFiles = []; // alle hochgeladenen Dateien (werden gemeinsam ausgewertet)
   let analysisMarkdown = '';
   let statusTimer = null;
   let isBusy = false;
@@ -879,6 +884,9 @@ body.scroll-locked { overflow: hidden; }
   const NO_TEXT_ERROR_MESSAGE = 'Fehler: Das hochgeladene Dokument enthält keinen auslesbaren Text (vermutlich ein Scan oder Bild). Für die Fundamental-Analyse wird ein originaler, textbasierter PDF-Auszug (z. B. von Trade Republic) benötigt.';
   const ISIN_PATTERN = /\b[A-Z]{2}[A-Z0-9]{9}[0-9]\b/g;
   const buildFileKey = (f) => f.name + '|' + f.size + '|' + f.lastModified;
+  const buildFilesKey = (files) => (files.length ? files.map(buildFileKey).join('+') : null);
+  const MAX_FILES = 5;
+  const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
   let fundamentals = null; // nur im Arbeitsspeicher: wird nach jedem Neuladen der Seite frisch abgerufen
 
   // Prüfsumme (Luhn) filtert Zufallstreffer wie lange Großbuchstaben-Wörter heraus
@@ -936,8 +944,8 @@ body.scroll-locked { overflow: hidden; }
     document.head.appendChild(categoryStyles);
     try { localStorage.removeItem(LEGACY_FUNDAMENTALS_STORAGE_KEY); } catch { /* Speicher nicht verfügbar */ }
     const dom = {
-      dropzone: byId('dropzone'), fileInput: byId('fileInput'), fileRow: byId('fileRow'),
-      fileName: byId('fileName'), fileSize: byId('fileSize'), removeFileButton: byId('removeFileButton'),
+      dropzone: byId('dropzone'), fileInput: byId('fileInput'), fileList: byId('fileList'), addFileButton: byId('addFileButton'),
+      
       analyzeButton: byId('analyzeButton'), errorMessage: byId('errorMessage'),
       emptyState: byId('emptyState'), loadingState: byId('loadingState'), loadingStatusText: byId('loadingStatusText'),
       analysisOutput: byId('analysisOutput'), resultActionButtons: byId('resultActionButtons'),
@@ -1077,55 +1085,107 @@ body.scroll-locked { overflow: hidden; }
     function clearError() { dom.errorMessage.classList.add('hidden'); }
     /** Fingerabdruck dessen, was eine Analyse bestimmt: Datei, Modell, System-Prompt (Module, Zusatzanweisungen, Datenschutz) und Fundamentaldaten. */
     function createAnalysisSignature() {
-      return JSON.stringify([uploadedFile ? buildFileKey(uploadedFile) : null, dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null, marketStatusData ? marketStatusData.fetchedAt : null]);
+      return JSON.stringify([buildFilesKey(uploadedFiles), dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null, marketStatusData ? marketStatusData.fetchedAt : null]);
     }
     /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand; der Analyse-Button ist nach einer Analyse grau, bis sich die Auswahl ändert. */
     function updateAnalyzeControls() {
       const anyModule = moduleCheckboxes.some((c) => c.checked);
       const isAnalysisCompleted = completedAnalysisSignature !== null && completedAnalysisSignature === createAnalysisSignature();
-      dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFile && anyModule);
+      dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFiles.length && anyModule);
       dom.analyzeButton.classList.toggle('is-completed', isAnalysisCompleted && !isBusy);
       dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Ändere Module, Modell oder Anweisungen, um erneut zu analysieren.' : '';
-      dom.fundamentalsButton.disabled = isBusy || (!uploadedFile && !fundamentals);
+      dom.fundamentalsButton.disabled = isBusy || (!uploadedFiles.length && !fundamentals);
       if (!isBusy) dom.analyzeButton.textContent = 'Depot analysieren';
     }
     /** Prüft eine hochgeladene Datei, übernimmt sie und startet bei PDFs automatisch den Fundamentaldaten-Abruf. */
-    function acceptFile(f) {
+    /** Nimmt eine oder mehrere Dateien an, prüft Typ, Größe und Gesamtlimit und ergänzt die Liste. */
+    function acceptFiles(incoming) {
       clearError();
-      if (!f) return;
-      if (!ALLOWED_MIME_TYPES.includes(f.type)) { showError('Dateityp nicht unterstützt. Bitte lade ein PDF, PNG oder JPG hoch.'); return; }
-      if (f.size > MAX_UPLOAD_BYTES) { showError('Die Datei ist zu groß (' + formatFileSize(f.size) + '). Maximal 3 MB sind erlaubt.'); return; }
-      if (fundamentals && fundamentals.file !== buildFileKey(f)) { fundamentals = null; renderFundamentals(); }
-      uploadedFile = f;
+      const rejected = [];
+      const candidates = [];
+      Array.from(incoming || []).forEach((f) => {
+        if (uploadedFiles.some((u) => buildFileKey(u) === buildFileKey(f))) return;
+        if (candidates.some((c) => buildFileKey(c) === buildFileKey(f))) return;
+        if (!ALLOWED_MIME_TYPES.includes(f.type)) { rejected.push(f.name + ': Dateityp nicht unterstützt'); return; }
+        if (f.size > MAX_UPLOAD_BYTES) { rejected.push(f.name + ': zu groß (' + formatFileSize(f.size) + ', max. 3 MB)'); return; }
+        candidates.push(f);
+      });
+      let count = uploadedFiles.length;
+      let total = uploadedFiles.reduce((sum, f) => sum + f.size, 0);
+      const added = [];
+      candidates.forEach((f) => {
+        if (count >= MAX_FILES) { rejected.push(f.name + ': maximal ' + MAX_FILES + ' Dateien'); return; }
+        if (total + f.size > MAX_TOTAL_BYTES) { rejected.push(f.name + ': Gesamtgröße über 4 MB'); return; }
+        added.push(f); count++; total += f.size;
+      });
+      if (rejected.length) showError(rejected.join(' · '));
+      if (added.length === 0) return;
+      const nextFiles = [...uploadedFiles, ...added];
+      if (fundamentals && fundamentals.file !== buildFilesKey(nextFiles)) { fundamentals = null; renderFundamentals(); }
+      uploadedFiles = nextFiles;
       completedAnalysisSignature = null;
-      dom.fileName.textContent = f.name;
-      dom.fileSize.textContent = formatFileSize(f.size);
-      dom.dropzone.classList.add('hidden');
-      dom.fileRow.classList.remove('hidden');
+      renderFileList();
       updateAnalyzeControls();
-      const fundamentalsLoad = !fundamentals && (f.type === 'application/pdf' || f.type.startsWith('image/')) ? startFundamentalsLoad() : Promise.resolve();
+      const needsLoad = !fundamentals && added.some(isLoadableFile);
+      const fundamentalsLoad = needsLoad ? startFundamentalsLoad() : Promise.resolve();
       fundamentalsLoad.then(loadMarketStatus);
     }
-    /** Entfernt die Datei und löscht die zugehörigen Fundamentaldaten. */
-    function clearFile() {
-      uploadedFile = null;
+    /** Fundamentaldaten lassen sich aus PDFs und Bildern lesen. */
+    function isLoadableFile(f) {
+      return f.type === 'application/pdf' || f.type.startsWith('image/');
+    }
+    /** Zeichnet die Dateiliste; solange Dateien da sind, ersetzt sie das Upload-Feld und zeigt das Plus-Feld. */
+    function renderFileList() {
+      const hasFiles = uploadedFiles.length > 0;
+      dom.dropzone.classList.toggle('hidden', hasFiles);
+      dom.fileList.classList.toggle('hidden', !hasFiles);
+      dom.addFileButton.classList.toggle('hidden', !hasFiles || uploadedFiles.length >= MAX_FILES);
+      dom.fileList.textContent = '';
+      uploadedFiles.forEach((f, index) => {
+        const row = document.createElement('div');
+        row.className = 'file-row';
+        const icon = document.createElement('div');
+        icon.className = 'file-icon';
+        icon.textContent = f.type === 'application/pdf' ? 'PDF' : 'IMG';
+        const meta = document.createElement('div');
+        meta.className = 'file-meta';
+        const name = document.createElement('div');
+        name.className = 'file-name';
+        name.textContent = f.name;
+        const size = document.createElement('div');
+        size.className = 'file-size';
+        size.textContent = formatFileSize(f.size);
+        meta.append(name, size);
+        const remove = document.createElement('button');
+        remove.className = 'btn-link';
+        remove.type = 'button';
+        remove.textContent = 'Entfernen';
+        remove.addEventListener('click', () => removeFileAt(index));
+        row.append(icon, meta, remove);
+        dom.fileList.appendChild(row);
+      });
+    }
+    /** Entfernt eine Datei. Die Fundamentaldaten gelten für die ganze Gruppe und werden deshalb neu geladen. */
+    function removeFileAt(index) {
+      uploadedFiles = uploadedFiles.filter((_, i) => i !== index);
       completedAnalysisSignature = null;
       dom.fileInput.value = '';
-      dom.fileRow.classList.add('hidden');
-      dom.dropzone.classList.remove('hidden');
+      clearError();
       fundamentalsRunId++;
       if (isFundamentalsBusy) setFundamentalsButtonBusy(false);
       fundamentals = null;
-            renderFundamentals();
+      renderFileList();
+      renderFundamentals();
       updateAnalyzeControls();
+      if (uploadedFiles.some(isLoadableFile)) startFundamentalsLoad();
     }
     dom.dropzone.addEventListener('click', () => dom.fileInput.click());
     dom.dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dom.fileInput.click(); } });
-    dom.fileInput.addEventListener('change', () => acceptFile(dom.fileInput.files[0]));
-    dom.removeFileButton.addEventListener('click', clearFile);
-    ['dragenter', 'dragover'].forEach((ev) => dom.dropzone.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzone.classList.add('drag'); }));
+    dom.fileInput.addEventListener('change', () => { acceptFiles(dom.fileInput.files); dom.fileInput.value = ''; });
+    dom.addFileButton.addEventListener('click', () => dom.fileInput.click());
+        ['dragenter', 'dragover'].forEach((ev) => dom.dropzone.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzone.classList.add('drag'); }));
     ['dragleave', 'drop'].forEach((ev) => dom.dropzone.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzone.classList.remove('drag'); }));
-    dom.dropzone.addEventListener('drop', (e) => acceptFile(e.dataTransfer.files[0]));
+    dom.dropzone.addEventListener('drop', (e) => acceptFiles(e.dataTransfer.files));
 
     /* ---------- Analyse ---------- */
     /** Liest eine Datei als Base64-String (ohne Data-URL-Präfix). */
@@ -1292,6 +1352,38 @@ body.scroll-locked { overflow: hidden; }
       else loadMarketStatus();
     }
     /** Lädt den Marktstatus über /api/market und zeigt ihn an; Fehler erscheinen als Hinweis, ohne die App zu stören. */
+    /** Liest eine Textdatei (TXT, MD oder HTML) und hängt ihren Text an die zusätzlichen Anweisungen an. Die Datei wird nicht angezeigt. */
+    /** Zeigt eine Fehlermeldung direkt unter dem Textfeld der zusätzlichen Anweisungen. */
+    function showInstructionError(message) {
+      const box = byId('instructionError');
+      box.textContent = message;
+      box.classList.remove('hidden');
+    }
+    function clearInstructionError() {
+      byId('instructionError').classList.add('hidden');
+    }
+    /** Liest eine Textdatei (TXT, MD oder HTML) und ersetzt den Inhalt der zusätzlichen Anweisungen vollständig. Die Datei wird nicht angezeigt. */
+    async function importInstructionsFromFile(file) {
+      clearInstructionError();
+      const isText = /^text\/(plain|html|markdown)$/.test(file.type) || /\.(txt|md|html?)$/i.test(file.name);
+      if (!isText) { showInstructionError('Bitte wähle eine Textdatei (TXT, MD oder HTML).'); return; }
+      if (file.size > 200 * 1024) { showInstructionError('Die Textdatei ist zu groß (maximal 200 KB).'); return; }
+      let text = await file.text();
+      if (/\.html?$/i.test(file.name) || file.type === 'text/html') {
+        const parsed = new DOMParser().parseFromString(text, 'text/html');
+        parsed.querySelectorAll('script, style').forEach((node) => node.remove());
+        text = parsed.body ? parsed.body.textContent : '';
+      }
+      text = text.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+      if (!text) { showInstructionError('Die Textdatei enthält keinen Text.'); return; }
+      const box = byId('additionalInstructions');
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      const button = byId('instructionFileButton');
+      button.textContent = '✓';
+      button.classList.add('is-done');
+      setTimeout(() => { button.textContent = 'Aus Textdatei übernehmen'; button.classList.remove('is-done'); }, 1600);
+    }
     async function loadMarketStatus() {
       const button = byId('marktstatusButton');
       button.disabled = true;
@@ -1666,12 +1758,26 @@ body.scroll-locked { overflow: hidden; }
     /** Ablauf: ISINs lesen → zu Symbolen zuordnen → Kennzahlen getrennt für ETFs, Fonds und Aktien laden → speichern. */
 
     async function fetchFundamentalsForFile(statusFn, run) {
-      if (!uploadedFile) throw new Error('Bitte lade zuerst ein Dokument hoch.');
-      const f0 = uploadedFile;
+      if (!uploadedFiles.length) throw new Error('Bitte lade zuerst ein Dokument hoch.');
+      const filesSnapshot = [...uploadedFiles];
+      const setKey = buildFilesKey(filesSnapshot);
       const stop = () => Object.assign(new Error('abgebrochen'), { silent: true });
-      const aborted = () => run !== fundamentalsRunId || uploadedFile !== f0;
+      const aborted = () => run !== fundamentalsRunId || buildFilesKey(uploadedFiles) !== setKey;
       statusFn('Lese ISINs aus PDF …');
-      const isins = await extractIsinsFromPdf(f0, statusFn);
+      const isinSet = new Set();
+      let firstError = null;
+      for (let i = 0; i < filesSnapshot.length; i++) {
+        const label = filesSnapshot.length > 1 ? ' (Datei ' + (i + 1) + '/' + filesSnapshot.length + ')' : '';
+        try {
+          const found = await extractIsinsFromPdf(filesSnapshot[i], (text) => statusFn(text + label));
+          found.forEach((isin) => isinSet.add(isin));
+        } catch (err) {
+          if (!firstError) firstError = err;
+        }
+        if (aborted()) throw stop();
+      }
+      if (isinSet.size === 0) throw firstError || new Error('Im Dokument wurden keine ISINs gefunden.');
+      const isins = [...isinSet];
       if (aborted()) throw stop();
 
       // Schritt 1: ISINs in Yahoo-Symbole auflösen (liefert auch ETF oder Aktie)
@@ -1720,7 +1826,7 @@ body.scroll-locked { overflow: hidden; }
       if (!data.some(isLoaded)) {
         throw new Error(lastError || (skippedSet.size && !supported.length ? 'Im Dokument wurden keine Aktien, ETFs oder Fonds erkannt.' : 'Zu keinem Wert wurden Fundamentaldaten gefunden.'));
       }
-      fundamentals = { fetchedAt, file: buildFileKey(f0), data, skipped: skippedSet.size, removed };
+      fundamentals = { fetchedAt, file: setKey, data, skipped: skippedSet.size, removed };
             renderFundamentals();
       const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
       if (limited) showError(limited + ' Werte konnten wegen des Yahoo-Rate-Limits nicht geladen werden. Bitte versuche es später erneut.');
@@ -1734,7 +1840,7 @@ body.scroll-locked { overflow: hidden; }
     }
     /** Startet den Fundamentaldaten-Abruf samt Button-Zuständen; ältere, überholte Läufe werden ignoriert. */
     async function startFundamentalsLoad() {
-      if (!uploadedFile) { showError('Bitte lade zuerst das PDF hoch.'); return; }
+      if (!uploadedFiles.length) { showError('Bitte lade zuerst das PDF hoch.'); return; }
       clearError();
       const run = ++fundamentalsRunId;
       setFundamentalsButtonBusy(true, 'Lese ISINs aus PDF …');
@@ -1839,7 +1945,7 @@ body.scroll-locked { overflow: hidden; }
     }
 
     dom.analyzeButton.addEventListener('click', async () => {
-      if (!uploadedFile) return;
+      if (!uploadedFiles.length) return;
       clearError();
       if (!moduleCheckboxes.some((c) => c.checked)) return;
       const systemPrompt = dom.systemPromptField.value.trim();
@@ -1858,12 +1964,12 @@ body.scroll-locked { overflow: hidden; }
       // Gemini-Analyse, ggf. mit den geladenen Fundamentaldaten als verifiziertem Kontext
       setAnalysisBusy(true, { text: 'Datei wird vorbereitet …' });
       try {
-        const fileBase64 = await readFileAsBase64(uploadedFile);
+        const files = await Promise.all(uploadedFiles.map(async (f) => ({ fileBase64: await readFileAsBase64(f), mimeType: f.type })));
         const res = await fetch('/api/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            fileBase64, mimeType: uploadedFile.type, systemPrompt, model: dom.model.value,
+            files, systemPrompt, model: dom.model.value,
             fundamentalsData: fundamentals ? { fetchedAt: fundamentals.fetchedAt, data: fundamentals.data } : undefined,
             marketStatus: marketStatusData || undefined
           })
@@ -1920,6 +2026,12 @@ body.scroll-locked { overflow: hidden; }
     byId('footerBuilt').textContent = built.toLocaleDateString('de-DE', { dateStyle: 'long', ...tz }) + ', ' + built.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', ...tz }) + ' Uhr';
 
     byId('marktstatusButton').addEventListener('click', onMarketStatusButtonClick);
+    byId('instructionFileButton').addEventListener('click', () => byId('instructionFileInput').click());
+    byId('instructionFileInput').addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (file) await importInstructionsFromFile(file);
+    });
     byId('marktstatusCloseButton').addEventListener('click', () => byId('marktstatusDialog').close());
     byId('marktstatusReloadButton').addEventListener('click', () => { byId('marktstatusDialog').close(); loadMarketStatus(); });
     byId('marktstatusDialog').addEventListener('click', (event) => { if (event.target === byId('marktstatusDialog')) byId('marktstatusDialog').close(); });
@@ -2029,8 +2141,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.10.0',
-  built: '2026-12-07T07:57:00+01:00'
+  number: '1.11.3',
+  built: '2026-12-07T10:13:00+01:00'
 };
 </script>
 <script>
