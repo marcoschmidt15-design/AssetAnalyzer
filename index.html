@@ -2062,6 +2062,7 @@ body.scroll-locked { overflow: hidden; }
     byId('footerBuilt').textContent = built.toLocaleDateString('de-DE', { dateStyle: 'long', ...tz }) + ', ' + built.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', ...tz }) + ' Uhr';
 
     byId('marktstatusButton').addEventListener('click', onMarketStatusButtonClick);
+    loadMarketStatus(); // läuft parallel zur Eingangsanimation
     byId('instructionFileButton').addEventListener('click', () => byId('instructionFileInput').click());
     byId('instructionFileInput').addEventListener('change', async (event) => {
       const file = event.target.files[0];
@@ -2177,8 +2178,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.12.2',
-  built: '2026-12-07T14:39:00+01:00'
+  number: '1.12.3',
+  built: '2026-12-07T14:40:00+01:00'
 };
 </script>
 <script>
