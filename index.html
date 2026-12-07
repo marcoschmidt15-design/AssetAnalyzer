@@ -314,7 +314,7 @@ button { font-family: inherit; cursor: pointer; }
 .share-dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(420px, 92vw); box-shadow: 0 24px 64px rgba(15, 23, 42, .25); background: var(--card); color: var(--text); }
 .share-dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .share-inner { display: flex; flex-direction: column; }
-.share-body { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 24px 26px; }
+.share-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 28px 24px; min-height: 340px; box-sizing: border-box; text-align: center; }
 .qr-code { width: 240px; max-width: 70vw; height: auto; background: #FFFFFF; border-radius: 10px; }
 .share-url { font-size: 14px; font-weight: 600; color: var(--accent); text-decoration: none; }
 .share-url:hover { text-decoration: underline; }
@@ -558,7 +558,7 @@ body.scroll-locked { overflow: hidden; }
       <button class="btn-secondary" id="shareCloseButton" type="button">Schließen</button>
     </div>
     <div class="share-body">
-      <svg class="qr-code" role="img" aria-label="QR-Code für analyzer.marco-schmidt.com" xmlns="http://www.w3.org/2000/svg" width="198" height="198" class="segno"><path transform="scale(6)" class="qrline" stroke="#0f172a" d="M2 2.5h7m4 0h2m1 0h1m2 0h4m1 0h7m-29 1h1m5 0h1m2 0h2m1 0h1m3 0h3m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m1 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h3m4 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m10 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h5m2 0h1m1 0h1m1 0h1m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h4m1 0h5m-20 1h1m2 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h1m1 0h1m-22 1h1m2 0h1m1 0h4m2 0h1m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m-29 1h1m1 0h5m1 0h1m4 0h2m1 0h5m1 0h1m1 0h4m-28 1h1m1 0h1m1 0h1m3 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h2m1 0h2m-27 1h2m1 0h1m1 0h3m5 0h4m3 0h2m2 0h1m1 0h2m-29 1h1m1 0h4m1 0h1m1 0h1m3 0h2m4 0h2m-20 1h1m1 0h1m2 0h1m5 0h3m2 0h2m1 0h1m3 0h5m-29 1h1m2 0h1m1 0h1m3 0h3m4 0h2m1 0h1m1 0h3m1 0h1m1 0h1m-28 1h2m1 0h6m3 0h2m1 0h1m1 0h1m1 0h3m5 0h1m-27 1h2m1 0h2m1 0h2m1 0h1m2 0h2m1 0h2m3 0h3m1 0h1m2 0h1m-29 1h1m1 0h1m2 0h3m1 0h1m1 0h1m2 0h1m6 0h2m4 0h2m-25 1h2m5 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m-29 1h1m1 0h1m3 0h1m2 0h1m1 0h1m4 0h1m2 0h6m1 0h1m-19 1h2m4 0h1m1 0h1m2 0h2m3 0h1m1 0h3m-29 1h7m4 0h1m6 0h1m1 0h1m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h5m1 0h1m1 0h1m1 0h1m1 0h1m3 0h5m-29 1h1m1 0h3m1 0h1m2 0h1m5 0h3m2 0h5m3 0h1m-29 1h1m1 0h3m1 0h1m1 0h4m1 0h1m2 0h2m2 0h1m1 0h6m-28 1h1m1 0h3m1 0h1m2 0h2m1 0h2m2 0h2m1 0h3m2 0h3m1 0h1m-29 1h1m5 0h1m3 0h4m1 0h3m1 0h3m5 0h1m-28 1h7m1 0h1m2 0h4m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1"/></svg>
+      <svg class="qr-code" role="img" aria-label="QR-Code für analyzer.marco-schmidt.com" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 198" preserveAspectRatio="xMidYMid meet"><path transform="scale(6)" class="qrline" stroke="#0f172a" d="M2 2.5h7m4 0h2m1 0h1m2 0h4m1 0h7m-29 1h1m5 0h1m2 0h2m1 0h1m3 0h3m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m1 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h3m4 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m10 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h5m2 0h1m1 0h1m1 0h1m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h4m1 0h5m-20 1h1m2 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h1m1 0h1m-22 1h1m2 0h1m1 0h4m2 0h1m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m-29 1h1m1 0h5m1 0h1m4 0h2m1 0h5m1 0h1m1 0h4m-28 1h1m1 0h1m1 0h1m3 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h2m1 0h2m-27 1h2m1 0h1m1 0h3m5 0h4m3 0h2m2 0h1m1 0h2m-29 1h1m1 0h4m1 0h1m1 0h1m3 0h2m4 0h2m-20 1h1m1 0h1m2 0h1m5 0h3m2 0h2m1 0h1m3 0h5m-29 1h1m2 0h1m1 0h1m3 0h3m4 0h2m1 0h1m1 0h3m1 0h1m1 0h1m-28 1h2m1 0h6m3 0h2m1 0h1m1 0h1m1 0h3m5 0h1m-27 1h2m1 0h2m1 0h2m1 0h1m2 0h2m1 0h2m3 0h3m1 0h1m2 0h1m-29 1h1m1 0h1m2 0h3m1 0h1m1 0h1m2 0h1m6 0h2m4 0h2m-25 1h2m5 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m-29 1h1m1 0h1m3 0h1m2 0h1m1 0h1m4 0h1m2 0h6m1 0h1m-19 1h2m4 0h1m1 0h1m2 0h2m3 0h1m1 0h3m-29 1h7m4 0h1m6 0h1m1 0h1m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h5m1 0h1m1 0h1m1 0h1m1 0h1m3 0h5m-29 1h1m1 0h3m1 0h1m2 0h1m5 0h3m2 0h5m3 0h1m-29 1h1m1 0h3m1 0h1m1 0h4m1 0h1m2 0h2m2 0h1m1 0h6m-28 1h1m1 0h3m1 0h1m2 0h2m1 0h2m2 0h2m1 0h3m2 0h3m1 0h1m-29 1h1m5 0h1m3 0h4m1 0h3m1 0h3m5 0h1m-28 1h7m1 0h1m2 0h4m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1"/></svg>
       <a class="share-url" href="https://analyzer.marco-schmidt.com" target="_blank" rel="noopener">analyzer.marco-schmidt.com</a>
     </div>
   </div>
@@ -2207,8 +2207,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.13.0',
-  built: '2026-12-07T22:37:00+01:00'
+  number: '1.13.2',
+  built: '2026-12-07T22:42:00+01:00'
 };
 </script>
 <script>
