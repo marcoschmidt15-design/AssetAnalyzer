@@ -424,7 +424,7 @@ body.scroll-locked { overflow: hidden; }
 </style>
 </head>
 <body>
-<div class="intro" id="intro" aria-hidden="true"><img src="icon512.png" alt="" onerror="this.parentNode.remove()"></div>
+<div class="intro" id="intro" aria-hidden="true"><img src="logo.png" alt="" onerror="this.parentNode.remove()"></div>
 
 <!-- ===== Kopfzeile ===== -->
 <header class="nav">
@@ -1121,12 +1121,11 @@ body.scroll-locked { overflow: hidden; }
       if (rejected.length) showError(rejected.join(' · '));
       if (added.length === 0) return;
       const nextFiles = [...uploadedFiles, ...added];
-      if (fundamentals && fundamentals.file !== buildFilesKey(nextFiles)) { fundamentals = null; renderFundamentals(); }
       uploadedFiles = nextFiles;
       completedAnalysisSignature = null;
       renderFileList();
       updateAnalyzeControls();
-      const needsLoad = !fundamentals && added.some(isLoadableFile);
+      const needsLoad = added.some(isLoadableFile);
       const fundamentalsLoad = needsLoad ? startFundamentalsLoad() : Promise.resolve();
       fundamentalsLoad.then(loadMarketStatus);
     }
@@ -1167,17 +1166,19 @@ body.scroll-locked { overflow: hidden; }
     }
     /** Entfernt eine Datei. Die Fundamentaldaten gelten für die ganze Gruppe und werden deshalb neu geladen. */
     function removeFileAt(index) {
+      const removedFile = uploadedFiles[index];
       uploadedFiles = uploadedFiles.filter((_, i) => i !== index);
       completedAnalysisSignature = null;
       dom.fileInput.value = '';
       clearError();
       fundamentalsRunId++;
       if (isFundamentalsBusy) setFundamentalsButtonBusy(false);
-      fundamentals = null;
       renderFileList();
+      if (fundamentals) pruneFundamentalsForRemovedFile(buildFileKey(removedFile));
       renderFundamentals();
       updateAnalyzeControls();
-      if (uploadedFiles.some(isLoadableFile)) startFundamentalsLoad();
+      const hasPending = uploadedFiles.some((f) => isLoadableFile(f) && !(fundamentals && fundamentals.fileKeys.includes(buildFileKey(f))));
+      if (hasPending) startFundamentalsLoad();
     }
     dom.dropzone.addEventListener('click', () => dom.fileInput.click());
     dom.dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dom.fileInput.click(); } });
@@ -1759,27 +1760,41 @@ body.scroll-locked { overflow: hidden; }
 
     async function fetchFundamentalsForFile(statusFn, run) {
       if (!uploadedFiles.length) throw new Error('Bitte lade zuerst ein Dokument hoch.');
-      const filesSnapshot = [...uploadedFiles];
-      const setKey = buildFilesKey(filesSnapshot);
       const stop = () => Object.assign(new Error('abgebrochen'), { silent: true });
-      const aborted = () => run !== fundamentalsRunId || buildFilesKey(uploadedFiles) !== setKey;
-      statusFn('Lese ISINs aus PDF …');
+      const aborted = () => run !== fundamentalsRunId;
+      // Nur Dateien, die noch nicht ausgewertet wurden
+      const processedKeys = new Set(fundamentals ? fundamentals.fileKeys : []);
+      const pendingFiles = uploadedFiles.filter((f) => !processedKeys.has(buildFileKey(f)));
+      if (pendingFiles.length === 0) { renderFundamentals(); return; }
+      const isinsByFile = { ...(fundamentals ? fundamentals.isinsByFile : {}) };
+      const checkedIsins = new Set(fundamentals ? fundamentals.checkedIsins : []);
       const isinSet = new Set();
       let firstError = null;
-      for (let i = 0; i < filesSnapshot.length; i++) {
-        const label = filesSnapshot.length > 1 ? ' (Datei ' + (i + 1) + '/' + filesSnapshot.length + ')' : '';
+      statusFn('Lese ISINs aus PDF …');
+      for (let i = 0; i < pendingFiles.length; i++) {
+        const file = pendingFiles[i];
+        const label = pendingFiles.length > 1 ? ' (Datei ' + (i + 1) + '/' + pendingFiles.length + ')' : '';
         try {
-          const found = await extractIsinsFromPdf(filesSnapshot[i], (text) => statusFn(text + label));
+          const found = await extractIsinsFromPdf(file, (text) => statusFn(text + label));
+          isinsByFile[buildFileKey(file)] = found;
           found.forEach((isin) => isinSet.add(isin));
         } catch (err) {
+          isinsByFile[buildFileKey(file)] = [];
           if (!firstError) firstError = err;
         }
         if (aborted()) throw stop();
       }
-      if (isinSet.size === 0) throw firstError || new Error('Im Dokument wurden keine ISINs gefunden.');
-      const isins = [...isinSet];
+      const pendingKeys = pendingFiles.map(buildFileKey);
+      if (isinSet.size === 0 && !fundamentals) throw firstError || new Error('Im Dokument wurden keine ISINs gefunden.');
+      // Nur ISINs, die noch nicht abgefragt wurden
+      const newIsins = [...isinSet].filter((isin) => !checkedIsins.has(isin));
+      if (newIsins.length === 0) {
+        fundamentals = { ...fundamentals, fileKeys: [...processedKeys, ...pendingKeys], isinsByFile, checkedIsins: [...checkedIsins] };
+        renderFundamentals();
+        return;
+      }
+      const isins = newIsins;
       if (aborted()) throw stop();
-
       // Schritt 1: ISINs in Yahoo-Symbole auflösen (liefert auch ETF oder Aktie)
       statusFn('Ordne ' + isins.length + ' ISINs zu …');
       const resolved = [];
@@ -1823,10 +1838,20 @@ body.scroll-locked { overflow: hidden; }
       // Werte, zu denen nichts gefunden wurde, werden gelöscht
       const data = all.filter((d) => d.status !== 'not_found' && !hasNoKeyMetrics(d));
       const removed = all.length - data.length;
-      if (!data.some(isLoaded)) {
+      const previous = fundamentals || { data: [], skipped: 0, removed: 0 };
+      const merged = [...previous.data, ...data];
+      if (!merged.some(isLoaded)) {
         throw new Error(lastError || (skippedSet.size && !supported.length ? 'Im Dokument wurden keine Aktien, ETFs oder Fonds erkannt.' : 'Zu keinem Wert wurden Fundamentaldaten gefunden.'));
       }
-      fundamentals = { fetchedAt, file: setKey, data, skipped: skippedSet.size, removed };
+      fundamentals = {
+        fetchedAt,
+        fileKeys: [...processedKeys, ...pendingKeys],
+        isinsByFile,
+        checkedIsins: [...checkedIsins, ...newIsins],
+        data: merged,
+        skipped: previous.skipped + skippedSet.size,
+        removed: previous.removed + removed,
+      };
             renderFundamentals();
       const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
       if (limited) showError(limited + ' Werte konnten wegen des Yahoo-Rate-Limits nicht geladen werden. Bitte versuche es später erneut.');
@@ -1839,6 +1864,16 @@ body.scroll-locked { overflow: hidden; }
       updateAnalyzeControls();
     }
     /** Startet den Fundamentaldaten-Abruf samt Button-Zuständen; ältere, überholte Läufe werden ignoriert. */
+
+    /** Entfernt eine Datei aus den Fundamentaldaten, ohne neu abzurufen: Werte, die nur aus dieser Datei stammen, fallen weg. */
+    function pruneFundamentalsForRemovedFile(key) {
+      const fileKeys = fundamentals.fileKeys.filter((k) => k !== key);
+      if (fileKeys.length === 0) { fundamentals = null; return; }
+      const isinsByFile = { ...fundamentals.isinsByFile };
+      delete isinsByFile[key];
+      const stillUsed = new Set(Object.values(isinsByFile).flat());
+      fundamentals = { ...fundamentals, fileKeys, isinsByFile, data: fundamentals.data.filter((d) => stillUsed.has(d.isin)) };
+    }
     async function startFundamentalsLoad() {
       if (!uploadedFiles.length) { showError('Bitte lade zuerst das PDF hoch.'); return; }
       clearError();
@@ -2141,8 +2176,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.11.3',
-  built: '2026-12-07T10:13:00+01:00'
+  number: '1.12.1',
+  built: '2026-12-07T14:36:00+01:00'
 };
 </script>
 <script>
