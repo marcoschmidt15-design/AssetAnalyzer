@@ -1477,11 +1477,10 @@ body.scroll-locked { overflow: hidden; }
       recommendation: (v) => (v ? (RECOMMENDATION_LABELS[v] || String(v).replace(/_/g, ' ')) : null),
     };
     /** Baut eine Tabellenspalte für ein Feld; sort = Sortierwert, text = Anzeigetext (null = fehlt). */
-    /** Hintergrund für eine Kursveränderung in Prozent: stufenlos von hellem Grau (-10 % und darunter) bis Weiß (+10 % und darüber). */
-    function changeShade(percent) {
+    /** Schriftfarbe für eine Kursveränderung in Prozent: stufenlos von dunkelrot (-10 % und darunter) über Dunkelgelb (0 %) bis dunkelgrün (+10 % und darüber). */
+    function changeColor(percent) {
       const t = Math.max(0, Math.min(1, (percent + 10) / 20));
-      const lightness = Math.round(93 + 7 * t);
-      return 'hsl(0, 0%, ' + lightness + '%)';
+      return 'hsl(' + Math.round(120 * t) + ', 65%, 28%)';
     }
     /** Spalte für eine Kursveränderung: Vorzeichen, zwei Nachkommastellen und Farbe nach changeColor. */
     function makeChangeColumn(key, label) {
@@ -1489,7 +1488,8 @@ body.scroll-locked { overflow: hidden; }
         key, label, num: true,
         sort: (d) => (isNumber(d[key]) ? d[key] : null),
         text: (d) => (isLoaded(d) && isNumber(d[key]) ? (d[key] > 0 ? '+' : '') + formatNumber(d[key], 2) + ' %' : null),
-        background: (d) => (isLoaded(d) && isNumber(d[key]) ? changeShade(d[key]) : null),
+        color: (d) => (isLoaded(d) && isNumber(d[key]) ? changeColor(d[key]) : null),
+        background: (d) => (isLoaded(d) && isNumber(d[key]) ? '#FFFFFF' : null),
       };
     }
     function makeFieldColumn(key, label, kind) {
@@ -1722,6 +1722,7 @@ body.scroll-locked { overflow: hidden; }
       else if (column.render) column.render(td, row, text);
       else td.textContent = text;
       if (text !== null && column.background && column.background(row)) td.style.background = column.background(row);
+      if (text !== null && column.color && column.color(row)) td.style.color = column.color(row);
       const sortValue = column.sort(row);
       if (typeof sortValue === 'number') td.dataset.sort = String(sortValue); else if (column.num || column.key === 'recommendationKey') td.dataset.sort = '';
     }
@@ -1774,7 +1775,7 @@ body.scroll-locked { overflow: hidden; }
         const sortValue = c.sort(d);
         const classes = ['cat-' + c.categoryIndex].concat(c.isCategoryStart ? ['cat-start'] : [], c.num ? ['num'] : [], text === null ? ['is-missing'] : []).join(' ');
         const inner = i === 0 ? '<strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small>' : escapeHtml(text ?? MISSING_TEXT);
-        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + (c.background && c.background(d) ? ' style="background:' + c.background(d) + '"' : '') + '>' + inner + '</td>';
+        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + ((c.background && c.background(d)) || (c.color && c.color(d)) ? ' style="' + (c.background && c.background(d) ? 'background:' + c.background(d) + ';' : '') + (c.color && c.color(d) ? 'color:' + c.color(d) : '') + '"' : '') + '>' + inner + '</td>';
       }).join('') + '</tr>').join('');
       return '<div class="table-scroll"><table class="fundamentals-export"><thead><tr>' + firstHead + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
     }
@@ -2229,8 +2230,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.14.1',
-  built: '2026-12-10T23:29:00+01:00'
+  number: '1.14.2',
+  built: '2026-12-10T23:35:00+01:00'
 };
 </script>
 <script>
