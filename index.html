@@ -869,7 +869,7 @@ body.scroll-locked { overflow: hidden; }
     });
   }
   // Farben der Kategorien in der Fundamentaldaten-Tabelle: [Kopfzeile, Zellen]
-  const FUNDAMENTALS_CATEGORY_COLORS = [['#E2E8F0', '#F8FAFC'], ['#DBEAFE', '#F4F8FF'], ['#EDE9FE', '#F8F6FF'], ['#DCFCE7', '#F3FCF6'], ['#CCFBF1', '#F1FDFA'], ['#E0E7FF', '#F5F7FF'], ['#ECFCCB', '#F8FEEA'], ['#E0F2FE', '#F2FAFE']];
+  const FUNDAMENTALS_CATEGORY_COLORS = [['#E2E8F0', '#F8FAFC'], ['#DBEAFE', '#F4F8FF'], ['#EDE9FE', '#F8F6FF'], ['#DCFCE7', '#F3FCF6'], ['#CCFBF1', '#F1FDFA'], ['#E0E7FF', '#F5F7FF'], ['#ECFCCB', '#F8FEEA'], ['#E0F2FE', '#F2FAFE'], ['#CFFAFE', '#ECFEFF']];
   /** CSS-Regeln für die Kategoriefarben; die Selektoren unterscheiden sich zwischen Seite und Export. */
   const buildCategoryCss = (headSelector, cellSelector) => FUNDAMENTALS_CATEGORY_COLORS.map(([head, cell], index) => headSelector + '.cat-' + index + '{background:' + head + '}' + cellSelector + '.cat-' + index + '{background-color:' + cell + '}').join('');
   const EXPORT_CATEGORY_STYLES = '.fundamentals-export td:first-child,.fundamentals-export thead tr:first-child th:first-child{position:sticky;left:0;z-index:2}.fundamentals-export thead tr:first-child th:first-child{z-index:4;vertical-align:middle}.category-head{text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#334155;white-space:nowrap}.cat-start{border-left:2px solid #CBD5E1}.trend-arrow{white-space:nowrap}';
@@ -1475,6 +1475,20 @@ body.scroll-locked { overflow: hidden; }
       recommendation: (v) => (v ? (RECOMMENDATION_LABELS[v] || String(v).replace(/_/g, ' ')) : null),
     };
     /** Baut eine Tabellenspalte für ein Feld; sort = Sortierwert, text = Anzeigetext (null = fehlt). */
+    /** Farbe für eine Kursveränderung in Prozent, stufenlos: -10 % rot, 0 % gelb, +10 % grün (Werte darüber bleiben am Rand). */
+    function changeColor(percent) {
+      const t = Math.max(0, Math.min(1, (percent + 10) / 20));
+      return 'hsl(' + Math.round(120 * t) + ', 72%, 36%)';
+    }
+    /** Spalte für eine Kursveränderung: Vorzeichen, zwei Nachkommastellen und Farbe nach changeColor. */
+    function makeChangeColumn(key, label) {
+      return {
+        key, label, num: true,
+        sort: (d) => (isNumber(d[key]) ? d[key] : null),
+        text: (d) => (isLoaded(d) && isNumber(d[key]) ? (d[key] > 0 ? '+' : '') + formatNumber(d[key], 2) + ' %' : null),
+        color: (d) => (isLoaded(d) && isNumber(d[key]) ? changeColor(d[key]) : null),
+      };
+    }
     function makeFieldColumn(key, label, kind) {
       return {
         key, label, num: kind !== 'recommendation',
@@ -1604,6 +1618,10 @@ body.scroll-locked { overflow: hidden; }
           render: (td, d) => renderPriceRange(td, { low: d.targetLowPrice, high: d.targetHighPrice, price: d.currentPrice, priceLabel: 'Kurs', mark: d.targetMeanPrice, markLabel: 'Ø Kursziel' }) },
         makeFieldColumn('recommendationKey', 'Konsens', 'recommendation'), makeFieldColumn('numberOfAnalystOpinions', 'Anzahl Analysten', 'integer'), makeFieldColumn('earningsDate', 'Nächste Zahlen', 'date'),
       ] },
+      { title: 'Chartverlauf', columns: [
+        makeChangeColumn('priceChange1d', 'Tag'), makeChangeColumn('priceChange1w', 'Woche'), makeChangeColumn('priceChange1m', 'Monat'),
+        makeChangeColumn('priceChange3m', '3 Monate'), makeChangeColumn('priceChange1y', 'Jahr'), makeChangeColumn('priceChange3y', '3 Jahre'),
+      ] },
     ];
     // Flache Spaltenliste; jede Spalte kennt ihre Kategorie (für Farbe und Trennlinie)
     const FUNDAMENTALS_COLUMNS = FUNDAMENTALS_CATEGORIES.flatMap((category, categoryIndex) => category.columns.map((column, index) => ({ ...column, categoryIndex, isCategoryStart: index === 0 })));
@@ -1700,6 +1718,7 @@ body.scroll-locked { overflow: hidden; }
       if (text === null) { td.textContent = MISSING_TEXT; td.classList.add('is-missing'); }
       else if (column.render) column.render(td, row, text);
       else td.textContent = text;
+      if (text !== null && column.color && column.color(row)) td.style.color = column.color(row);
       const sortValue = column.sort(row);
       if (typeof sortValue === 'number') td.dataset.sort = String(sortValue); else if (column.num || column.key === 'recommendationKey') td.dataset.sort = '';
     }
@@ -1752,7 +1771,7 @@ body.scroll-locked { overflow: hidden; }
         const sortValue = c.sort(d);
         const classes = ['cat-' + c.categoryIndex].concat(c.isCategoryStart ? ['cat-start'] : [], c.num ? ['num'] : [], text === null ? ['is-missing'] : []).join(' ');
         const inner = i === 0 ? '<strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small>' : escapeHtml(text ?? MISSING_TEXT);
-        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + '>' + inner + '</td>';
+        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + (c.color && c.color(d) ? ' style="color:' + c.color(d) + '"' : '') + '>' + inner + '</td>';
       }).join('') + '</tr>').join('');
       return '<div class="table-scroll"><table class="fundamentals-export"><thead><tr>' + firstHead + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
     }
@@ -2207,8 +2226,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.13.2',
-  built: '2026-12-07T22:42:00+01:00'
+  number: '1.14.0',
+  built: '2026-12-10T21:45:00+01:00'
 };
 </script>
 <script>
