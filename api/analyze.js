@@ -20,6 +20,7 @@ const FUNDAMENTALS_FIELDS = [
   'isin', 'symbol', 'name', 'quoteType', 'currency', 'currentPrice', 'trailingPE', 'forwardPE',
   'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow',
   'targetMeanPrice', 'recommendationKey',
+  'priceChange1d', 'priceChange1w', 'priceChange1m', 'priceChange3m', 'priceChange1y', 'priceChange3y',
   'sector', 'industry', 'pegRatio', 'priceToBook', 'revenueGrowth', 'operatingMargins', 'profitMargins', 'returnOnEquity',
   'debtToEquity', 'payoutRatio', 'beta', 'earningsGrowth', 'freeCashflow', 'enterpriseToEbitda', 'targetLowPrice',
   'targetHighPrice', 'numberOfAnalystOpinions',
