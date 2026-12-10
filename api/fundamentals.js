@@ -159,6 +159,28 @@ function findNextYearRevenueEstimate(earningsTrend) {
 }
 
 /** Umsatz und EBIT der letzten drei Geschäftsjahre aus Yahoos Zeitreihen-Endpoint (älteste zuerst); leere Reihen ergeben null. */
+const PRICE_CHANGE_PERIODS = [
+  ['priceChange1d', 1], ['priceChange1w', 7], ['priceChange1m', 30],
+  ['priceChange3m', 91], ['priceChange1y', 365], ['priceChange3y', 1095],
+];
+
+/** Prozentuale Kursveränderung je Zeitraum (Tag, Woche, Monat, 3 Monate, Jahr, 3 Jahre) aus der Tageskursreihe. */
+async function fetchPriceChanges(symbol) {
+  const data = await fetchYahooJson(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=3y`);
+  const result = data?.chart?.result?.[0];
+  const timestamps = result?.timestamp || [];
+  const closes = result?.indicators?.quote?.[0]?.close || [];
+  const points = timestamps.map((t, i) => ({ t, c: closes[i] })).filter((p) => typeof p.c === 'number' && p.c > 0);
+  if (points.length < 2) return {};
+  const last = points[points.length - 1];
+  const changes = {};
+  for (const [field, days] of PRICE_CHANGE_PERIODS) {
+    const base = days === 1 ? points[points.length - 2] : [...points].reverse().find((p) => p.t <= last.t - days * 86400);
+    changes[field] = base ? roundTo((last.c / base.c - 1) * 100) : null;
+  }
+  return changes;
+}
+
 async function fetchAnnualHistory(symbol) {
   const now = Math.floor(Date.now() / 1000);
   const url = `https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(symbol)}?type=annualTotalRevenue,annualEBIT&merge=false&padTimeSeries=true&period1=${now - 6 * 365 * 86400}&period2=${now}`;
@@ -285,6 +307,13 @@ async function fetchMetricsForSymbol(item) {
     } catch (err) {
       if (err.status === 429) throw err;
     }
+  }
+
+  // Kursveränderung je Zeitraum; Fehler lassen die Spalten einfach leer
+  try {
+    Object.assign(details, await fetchPriceChanges(item.symbol));
+  } catch (err) {
+    if (err.status === 429) throw err;
   }
 
   return {
