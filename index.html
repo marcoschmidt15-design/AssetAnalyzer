@@ -93,6 +93,8 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .fundamentals-actions { display: flex; align-items: center; gap: 8px; }
 .fundamentals-scroll { overflow: auto; flex: 1; min-height: 0; scrollbar-width: thin; }
+/* Chrome lässt modale Dialoge standardmäßig selbst scrollen: nur der Inhaltsbereich darf scrollen */
+dialog:modal { overflow: hidden; }
 .fundamentals-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 13px; }
 .fundamentals-table th { position: sticky; top: 0; z-index: 1; text-align: left; font-weight: 600; background: #F1F5F9; padding: 10px 14px; white-space: nowrap; border-bottom: 1px solid var(--border); }
 .fundamentals-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: top; }
@@ -1475,10 +1477,11 @@ body.scroll-locked { overflow: hidden; }
       recommendation: (v) => (v ? (RECOMMENDATION_LABELS[v] || String(v).replace(/_/g, ' ')) : null),
     };
     /** Baut eine Tabellenspalte für ein Feld; sort = Sortierwert, text = Anzeigetext (null = fehlt). */
-    /** Farbe für eine Kursveränderung in Prozent, stufenlos: -10 % rot, 0 % gelb, +10 % grün (Werte darüber bleiben am Rand). */
-    function changeColor(percent) {
+    /** Hintergrund für eine Kursveränderung in Prozent: stufenlos von hellem Grau (-10 % und darunter) bis Weiß (+10 % und darüber). */
+    function changeShade(percent) {
       const t = Math.max(0, Math.min(1, (percent + 10) / 20));
-      return 'hsl(' + Math.round(120 * t) + ', 72%, 36%)';
+      const lightness = Math.round(93 + 7 * t);
+      return 'hsl(0, 0%, ' + lightness + '%)';
     }
     /** Spalte für eine Kursveränderung: Vorzeichen, zwei Nachkommastellen und Farbe nach changeColor. */
     function makeChangeColumn(key, label) {
@@ -1486,7 +1489,7 @@ body.scroll-locked { overflow: hidden; }
         key, label, num: true,
         sort: (d) => (isNumber(d[key]) ? d[key] : null),
         text: (d) => (isLoaded(d) && isNumber(d[key]) ? (d[key] > 0 ? '+' : '') + formatNumber(d[key], 2) + ' %' : null),
-        color: (d) => (isLoaded(d) && isNumber(d[key]) ? changeColor(d[key]) : null),
+        background: (d) => (isLoaded(d) && isNumber(d[key]) ? changeShade(d[key]) : null),
       };
     }
     function makeFieldColumn(key, label, kind) {
@@ -1718,7 +1721,7 @@ body.scroll-locked { overflow: hidden; }
       if (text === null) { td.textContent = MISSING_TEXT; td.classList.add('is-missing'); }
       else if (column.render) column.render(td, row, text);
       else td.textContent = text;
-      if (text !== null && column.color && column.color(row)) td.style.color = column.color(row);
+      if (text !== null && column.background && column.background(row)) td.style.background = column.background(row);
       const sortValue = column.sort(row);
       if (typeof sortValue === 'number') td.dataset.sort = String(sortValue); else if (column.num || column.key === 'recommendationKey') td.dataset.sort = '';
     }
@@ -1771,7 +1774,7 @@ body.scroll-locked { overflow: hidden; }
         const sortValue = c.sort(d);
         const classes = ['cat-' + c.categoryIndex].concat(c.isCategoryStart ? ['cat-start'] : [], c.num ? ['num'] : [], text === null ? ['is-missing'] : []).join(' ');
         const inner = i === 0 ? '<strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small>' : escapeHtml(text ?? MISSING_TEXT);
-        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + (c.color && c.color(d) ? ' style="color:' + c.color(d) + '"' : '') + '>' + inner + '</td>';
+        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + (c.background && c.background(d) ? ' style="background:' + c.background(d) + '"' : '') + '>' + inner + '</td>';
       }).join('') + '</tr>').join('');
       return '<div class="table-scroll"><table class="fundamentals-export"><thead><tr>' + firstHead + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
     }
@@ -2226,8 +2229,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.14.0',
-  built: '2026-12-10T21:45:00+01:00'
+  number: '1.14.1',
+  built: '2026-12-10T23:29:00+01:00'
 };
 </script>
 <script>
