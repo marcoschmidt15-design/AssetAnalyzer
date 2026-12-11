@@ -93,6 +93,11 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .fundamentals-actions { display: flex; align-items: center; gap: 8px; }
 .fundamentals-scroll { overflow: auto; flex: 1; min-height: 0; scrollbar-width: thin; }
+/* Sprungleiste zu den Kategorien */
+.fundamentals-jumpbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+.fundamentals-jumpbar:empty { display: none; }
+.jump-button { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.jump-button:hover, .jump-button:focus-visible { border-color: var(--accent); color: var(--accent); }
 /* Chrome lässt modale Dialoge standardmäßig selbst scrollen: nur der Inhaltsbereich darf scrollen */
 dialog:modal { overflow: hidden; }
 .fundamentals-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 13px; }
@@ -571,6 +576,7 @@ body.scroll-locked { overflow: hidden; }
       <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2><div class="fundamentals-sub" id="fundamentalsSummary"></div></div>
       <button class="btn-secondary" id="fundamentalsCloseButton" type="button">Schließen</button>
     </div>
+    <div class="fundamentals-jumpbar" id="fundamentalsJumpBar" role="toolbar" aria-label="Zu Kategorie springen"></div>
     <div class="fundamentals-scroll">
       <table class="fundamentals-table">
         <thead><tr id="fundamentalsCategoryRow"></tr><tr id="fundamentalsHeaderRow"></tr></thead>
@@ -1684,7 +1690,33 @@ body.scroll-locked { overflow: hidden; }
         dom.fundamentalsCategoryRow.appendChild(th);
       });
       FUNDAMENTALS_COLUMNS.slice(1).forEach((c) => dom.fundamentalsHeaderRow.appendChild(createSortableHeader(c)));
+      renderFundamentalsJumpBar();
     }
+    /** Scrollt den Fundamentalbereich horizontal zum Anfang einer Kategorie; die linke Wertspalte bleibt dabei stehen. */
+    function scrollToFundamentalsCategory(categoryIndex) {
+      const container = document.querySelector('#fundamentalsDialog .fundamentals-scroll');
+      const target = byId('fundamentalsCategoryRow').querySelector('th.cat-' + categoryIndex);
+      const firstColumn = byId('fundamentalsHeaderRow').firstElementChild;
+      if (!container || !target) return;
+      const offset = target.getBoundingClientRect().left - container.getBoundingClientRect().left + container.scrollLeft;
+      container.scrollTo({ left: Math.max(0, offset - (firstColumn ? firstColumn.offsetWidth : 0)), behavior: 'smooth' });
+    }
+    /** Baut oberhalb der Tabelle einen Button je Kategorie, die in der Tabelle vorkommt. */
+    function renderFundamentalsJumpBar() {
+      const bar = byId('fundamentalsJumpBar');
+      const categoryRow = byId('fundamentalsCategoryRow');
+      bar.textContent = '';
+      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
+        if (!categoryRow.querySelector('th.cat-' + index)) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'jump-button';
+        button.textContent = category.title;
+        button.addEventListener('click', () => scrollToFundamentalsCategory(index));
+        bar.appendChild(button);
+      });
+    }
+
     /** Zeigt einen Balken von low bis high mit Marker für den Kurs (optional mit Strich für einen Zielwert wie das Ø-Kursziel). */
     function renderPriceRange(cell, { low, high, price, priceLabel, mark, markLabel }) {
       if (!(isNumber(low) && isNumber(high) && isNumber(price) && high > low)) { cell.textContent = MISSING_TEXT; cell.classList.add('is-missing'); return; }
@@ -2230,8 +2262,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.14.2',
-  built: '2026-12-10T23:35:00+01:00'
+  number: '1.15.0',
+  built: '2026-12-11T09:31:00+01:00'
 };
 </script>
 <script>
