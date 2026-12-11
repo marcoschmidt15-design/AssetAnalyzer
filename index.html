@@ -366,7 +366,7 @@ body.scroll-locked { overflow: hidden; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (hover: none) and (pointer: coarse) {
   body { font-size: 15px; }
   .fundamentals-jumpbar { display: none; }
   .fundamentals-jumpbar.is-open { display: flex; }
@@ -418,11 +418,11 @@ body.scroll-locked { overflow: hidden; }
   .fundamentals-dialog-inner { max-height: 92vh; max-height: 92dvh; }
   .fundamentals-dialog-head { padding: 14px; }
   .fundamentals-dialog-head h2 { font-size: 16px; }
-  .fundamentals-dialog-foot { flex-direction: column; align-items: stretch; padding: 12px 14px 28px; gap: 10px; }
-  .fundamentals-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .fundamentals-actions .btn-secondary { justify-content: center; }
-  #fundamentalsExportButton { order: 1; }
-  #fundamentalsReloadButton { order: 2; }
+  .fundamentals-dialog-foot { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 14px 28px; gap: 8px; }
+  .fundamentals-dialog-foot > span:first-child { display: none; }
+  .fundamentals-actions { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+  .fundamentals-actions .btn-secondary { justify-content: center; white-space: nowrap; }
+  #fundamentalsExportButton { width: 40px; height: 40px; padding: 0; }
   #fundamentalsResetButton { order: 3; grid-column: 1 / -1; text-align: center; }
   .fundamentals-table { font-size: 13px; }
   .fundamentals-table th, .fundamentals-table td { padding: 10px 12px; }
@@ -589,7 +589,7 @@ body.scroll-locked { overflow: hidden; }
     </div>
     <div class="fundamentals-dialog-foot">
       <span></span>
-      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary" id="fundamentalsExportButton" type="button">HTML exportieren</button><button class="btn-link" id="fundamentalsResetButton" type="button">Zurücksetzen</button><button class="btn-secondary" id="fundamentalsReloadButton" type="button">Neu laden</button></span>
+      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-link" id="fundamentalsResetButton" type="button">Zurücksetzen</button></span>
     </div>
   </div>
 </dialog>
@@ -992,7 +992,7 @@ body.scroll-locked { overflow: hidden; }
       fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
       drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
       badge: byId('activeModuleBadge'),
-      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsJumpToggle: byId('fundamentalsJumpToggle'), fundamentalsCloseButton: byId('fundamentalsCloseButton'), fundamentalsReloadButton: byId('fundamentalsReloadButton'),
+      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsJumpToggle: byId('fundamentalsJumpToggle'), fundamentalsCloseButton: byId('fundamentalsCloseButton'),
       fundamentalsTableBody: byId('fundamentalsTableBody'), fundamentalsResetButton: byId('fundamentalsResetButton'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
     };
     const moduleCheckboxes = Array.from(document.querySelectorAll('input[data-module]'));
@@ -1685,9 +1685,15 @@ body.scroll-locked { overflow: hidden; }
         th.setAttribute('aria-sort', active ? (fundamentalsSort.dir > 0 ? 'ascending' : 'descending') : 'none');
         th.textContent = c.label + (active ? (fundamentalsSort.dir > 0 ? ' ▲' : ' ▼') : '');
         const toggle = () => {
+          // Horizontale Position merken, damit das Sortieren die Tabelle nicht verschiebt
+          const scroller = document.querySelector('#fundamentalsDialog .fundamentals-scroll');
+          const scrollLeft = scroller ? scroller.scrollLeft : 0;
           if (fundamentalsSort.key === c.key) fundamentalsSort.dir *= -1; else { fundamentalsSort.key = c.key; fundamentalsSort.dir = 1; }
           renderFundamentals();
+          if (scroller) scroller.scrollLeft = scrollLeft;
         };
+        // Klick nicht fokussieren: der Browser würde die Kopfzelle sonst in den Blick scrollen
+        th.addEventListener('mousedown', (e) => e.preventDefault());
         th.addEventListener('click', toggle);
         th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
         return th;
@@ -1987,7 +1993,6 @@ body.scroll-locked { overflow: hidden; }
     });
     dom.fundamentalsCloseButton.addEventListener('click', () => dom.fundamentalsDialog.close());
     dom.fundamentalsDialog.addEventListener('click', (e) => { if (e.target === dom.fundamentalsDialog) dom.fundamentalsDialog.close(); });
-    dom.fundamentalsReloadButton.addEventListener('click', () => { dom.fundamentalsDialog.close(); startFundamentalsLoad(); });
     dom.fundamentalsJumpToggle.addEventListener('click', () => {
       const open = !dom.fundamentalsJumpBar.classList.contains('is-open');
       dom.fundamentalsJumpBar.classList.toggle('is-open', open);
@@ -2282,8 +2287,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.15.3',
-  built: '2026-12-11T11:33:00+01:00'
+  number: '1.15.5',
+  built: '2026-12-11T11:43:00+01:00'
 };
 </script>
 <script>
