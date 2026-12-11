@@ -1604,7 +1604,7 @@ body.scroll-locked { overflow: hidden; }
         makeFieldColumn('quickRatio', 'Quick Ratio', 'ratio'), makeFieldColumn('freeCashflow', 'Free Cashflow', 'bigMoney'),
         makeFieldColumn('operatingCashflow', 'Operativer Cashflow', 'bigMoney'),
       ] },
-      { title: 'Umsatz & EBIT: 3 Jahre und Schätzung', columns: [
+      { title: 'Umsatz & EBIT', columns: [
         makeHistoryColumn('revenueHistory', 2, 'Umsatz (GJ −2)'), makeHistoryColumn('revenueHistory', 1, 'Umsatz (GJ −1)'), makeHistoryColumn('revenueHistory', 0, 'Umsatz (letztes GJ)'),
         makeFieldColumn('revenueEstimateNextYear', 'Umsatz Schätzung Folgejahr (Ø)', 'bigMoney'),
         makeTrendColumn('revenueTrend', 'Umsatz-Trend', 'revenueHistory', 'revenueEstimateNextYear'),
@@ -1619,7 +1619,7 @@ body.scroll-locked { overflow: hidden; }
         makeFieldColumn('heldPercentInstitutions', 'Anteil Institutionen', 'percent'), makeFieldColumn('shortRatio', 'Short Ratio', 'ratio'),
         makeFieldColumn('shortPercentOfFloat', 'Short-Anteil am Streubesitz', 'percent'),
       ] },
-      { title: 'Analysteneinschätzung & Termine', columns: [
+      { title: 'Analysten & Termine', columns: [
         makeFieldColumn('targetLowPrice', 'Kursziel niedrig', 'money'), makeFieldColumn('targetMeanPrice', 'Kursziel Ø', 'money'), makeFieldColumn('targetHighPrice', 'Kursziel hoch', 'money'),
         { key: 'targetRange', label: 'Kurs im Kursziel-Korridor', num: true,
           sort: (d) => (isNumber(d.targetMeanPrice) && isNumber(d.currentPrice) && d.currentPrice > 0 ? d.targetMeanPrice / d.currentPrice - 1 : null),
@@ -2262,8 +2262,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.15.0',
-  built: '2026-12-11T09:31:00+01:00'
+  number: '1.15.1',
+  built: '2026-12-11T09:39:00+01:00'
 };
 </script>
 <script>
