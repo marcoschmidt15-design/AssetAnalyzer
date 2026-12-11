@@ -92,7 +92,7 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog-head h2 { margin: 0 0 2px; font-size: 17px; font-weight: 600; }
 .fundamentals-dialog-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .fundamentals-actions { display: flex; align-items: center; gap: 8px; }
-.fundamentals-dialog-head { gap: 12px; }
+.fundamentals-dialog-head { gap: 12px; align-items: center; }
 .fundamentals-dialog-head .fundamentals-actions { margin-left: auto; }
 .fundamentals-scroll { overflow: auto; flex: 1; min-height: 0; scrollbar-width: thin; }
 /* Sprungleiste zu den Kategorien */
@@ -101,6 +101,8 @@ button { font-family: inherit; cursor: pointer; }
 .jump-toggle { display: none; }
 .jump-button { flex: none; white-space: nowrap; line-height: 1.3; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
 .jump-button:hover, .jump-button:focus-visible { border-color: var(--accent); color: var(--accent); }
+/* Unternehmens-Link: Aussehen wie bisher */
+.fundamentals-link { display: block; color: inherit; text-decoration: none; }
 /* Unternehmensspalte schmaler */
 .fundamentals-table th:first-child, .fundamentals-table td:first-child { width: 200px; min-width: 200px; max-width: 200px; }
 /* Chrome lässt modale Dialoge standardmäßig selbst scrollen: nur der Inhaltsbereich darf scrollen */
@@ -254,9 +256,9 @@ dialog:modal { overflow: hidden; }
 .isin-chip.copied::after { content: ' ✓ kopiert'; font-family: inherit; color: #15803D; }
 @media (max-width: 720px) { .dist-chart { flex-direction: column; align-items: flex-start; } }
 
-/* Hauptbutton in Bernstein #E6A13C (dunkle Schrift für Lesbarkeit) */
-.btn-primary { background: #E6A13C; color: #FFFFFF; }
-.btn-primary:hover:not(:disabled) { background: #D18E2C; }
+/* Hauptbutton: schräger Verlauf von #f59f14 nach #fac55d */
+.btn-primary { background: linear-gradient(135deg, #f59f14 0%, #fac55d 100%); color: #FFFFFF; }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #e08f0f 0%, #f0b54a 100%); }
 .btn-primary:disabled { background: #E2E8F0; color: #94A3B8; }
 
 /* Fundamentaldaten: weitere Kennzahlen */
@@ -346,9 +348,6 @@ dialog:modal { overflow: hidden; }
 .marktstatus-dialog { width: min(780px, 94vw); }
 .marktstatus-dialog .marktstatus { margin: 0; padding: 18px 22px; }
 @media (max-width: 720px) {
-  .marktstatus-dialog .fundamentals-dialog-foot > span:first-child { display: none; }
-  .marktstatus-dialog .fundamentals-dialog-foot .fundamentals-actions { display: flex; justify-content: center; width: 100%; }
-  .marktstatus-dialog #marktstatusReloadButton { width: 100%; text-align: center; justify-content: center; }
 }
 
 /* ---------- Responsive & Vollbild ---------- */
@@ -551,14 +550,10 @@ body.scroll-locked { overflow: hidden; }
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
       <div><h2 id="marktstatusTitle">Marktstatus</h2><div class="fundamentals-sub">Stimmung und Makro-Kontext</div></div>
-      <button class="btn-secondary" id="marktstatusCloseButton" type="button">Schließen</button>
+      <button class="btn-secondary icon-button" id="marktstatusCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="fundamentals-scroll">
       <div id="marktstatus" class="marktstatus" aria-live="polite"></div>
-    </div>
-    <div class="fundamentals-dialog-foot">
-      <span></span>
-      <span class="fundamentals-actions"><button class="btn-secondary" id="marktstatusReloadButton" type="button">Neu laden</button></span>
     </div>
   </div>
 </dialog>
@@ -578,9 +573,8 @@ body.scroll-locked { overflow: hidden; }
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
       <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2></div>
-      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button></span>
-      <button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
+      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+          </div>
     <div class="fundamentals-jumpbar" id="fundamentalsJumpBar" role="toolbar" aria-label="Zu Kategorie springen"></div>
     <div class="fundamentals-scroll">
       <table class="fundamentals-table">
@@ -1786,7 +1780,18 @@ body.scroll-locked { overflow: hidden; }
       const sub = document.createElement('div');
       sub.className = 'fundamentals-sub';
       sub.textContent = getSecuritySubline(row);
-      td.append(name, sub);
+      if (row.status === 'ok' && row.symbol) {
+        const link = document.createElement('a');
+        link.className = 'fundamentals-link';
+        link.href = 'https://de.finance.yahoo.com/quote/' + encodeURIComponent(row.symbol);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = 'Auf Yahoo Finance öffnen';
+        link.append(name, sub);
+        td.appendChild(link);
+      } else {
+        td.append(name, sub);
+      }
     }
     /** Zeichnet Kopfzeilen, Zusammenfassung und alle Zeilen der Fundamentaldaten neu (alles in einer Tabellenzeile pro Wert). */
     function renderFundamentals() {
@@ -2174,7 +2179,6 @@ body.scroll-locked { overflow: hidden; }
       if (file) await importInstructionsFromFile(file);
     });
     byId('marktstatusCloseButton').addEventListener('click', () => byId('marktstatusDialog').close());
-    byId('marktstatusReloadButton').addEventListener('click', () => { byId('marktstatusDialog').close(); loadMarketStatus(); });
     byId('marktstatusDialog').addEventListener('click', (event) => { if (event.target === byId('marktstatusDialog')) byId('marktstatusDialog').close(); });
     renderFundamentals();
     rebuildSystemPrompt();
@@ -2282,8 +2286,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.15.10',
-  built: '2026-12-11T12:02:00+01:00'
+  number: '1.16.0',
+  built: '2026-12-11T14:30:00+01:00'
 };
 </script>
 <script>
