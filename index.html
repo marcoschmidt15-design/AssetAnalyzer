@@ -343,7 +343,6 @@ dialog:modal { overflow: hidden; }
 .marktstatus-table td { padding: 7px 8px; border-top: 1px solid var(--border); vertical-align: top; }
 .marktstatus-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .marktstatus-table td:first-child, .marktstatus-table th:first-child { white-space: nowrap; }
-.marktstatus-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .marktstatus-dialog { width: min(780px, 94vw); }
 .marktstatus-dialog .marktstatus { margin: 0; padding: 18px 22px; }
 @media (max-width: 720px) {
@@ -1381,12 +1380,7 @@ body.scroll-locked { overflow: hidden; }
       scroll.className = 'table-wrap';
       scroll.appendChild(table);
 
-      const note = document.createElement('p');
-      note.className = 'marktstatus-note';
-      const stamp = new Date(data.fetchedAt);
-      note.textContent = 'Quelle: CNN, Yahoo Finance · Stand: ' + (Number.isNaN(stamp.getTime()) ? 'unbekannt' : stamp.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })) +
-        (data.errors && data.errors.length ? ' · Nicht abrufbar: ' + data.errors.join('; ') : '');
-      box.append(badge, scroll, note);
+      box.append(badge, scroll);
       box.classList.remove('hidden');
     }
 
@@ -2288,8 +2282,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.15.9',
-  built: '2026-12-11T11:58:00+01:00'
+  number: '1.15.10',
+  built: '2026-12-11T12:02:00+01:00'
 };
 </script>
 <script>
