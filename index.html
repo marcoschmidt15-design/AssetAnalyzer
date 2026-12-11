@@ -84,7 +84,7 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-button .spinner { border-color: #CBD5E1; border-top-color: var(--accent); }
 .fundamentals-button.ready, .marktstatus-btn.ready { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; font-weight: 600; }
 .fundamentals-button.ready:hover, .marktstatus-btn.ready:hover { background: #D1FAE5; border-color: #6EE7B7; }
-.fundamentals-dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(1120px, 94vw); max-height: 86vh; box-shadow: 0 24px 64px rgba(15, 23, 42, .25); color: var(--text); background: var(--card); }
+.fundamentals-dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(1480px, 96vw); max-height: 86vh; box-shadow: 0 24px 64px rgba(15, 23, 42, .25); color: var(--text); background: var(--card); }
 .fundamentals-dialog::backdrop { background: rgba(15, 23, 42, .45); }
 .fundamentals-dialog-inner:focus { outline: none; }
 .fundamentals-dialog-inner { display: flex; flex-direction: column; max-height: 86vh; }
@@ -92,13 +92,17 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog-head h2 { margin: 0 0 2px; font-size: 17px; font-weight: 600; }
 .fundamentals-dialog-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .fundamentals-actions { display: flex; align-items: center; gap: 8px; }
+.fundamentals-dialog-head { gap: 12px; }
+.fundamentals-dialog-head .fundamentals-actions { margin-left: auto; }
 .fundamentals-scroll { overflow: auto; flex: 1; min-height: 0; scrollbar-width: thin; }
 /* Sprungleiste zu den Kategorien */
-.fundamentals-jumpbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+.fundamentals-jumpbar { display: flex; flex-wrap: nowrap; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
 .fundamentals-jumpbar:empty { display: none; }
 .jump-toggle { display: none; }
-.jump-button { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.jump-button { flex: none; white-space: nowrap; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
 .jump-button:hover, .jump-button:focus-visible { border-color: var(--accent); color: var(--accent); }
+/* Unternehmensspalte schmaler */
+.fundamentals-table th:first-child, .fundamentals-table td:first-child { width: 200px; min-width: 200px; max-width: 200px; }
 /* Chrome lässt modale Dialoge standardmäßig selbst scrollen: nur der Inhaltsbereich darf scrollen */
 dialog:modal { overflow: hidden; }
 .fundamentals-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 13px; }
@@ -106,7 +110,7 @@ dialog:modal { overflow: hidden; }
 .fundamentals-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: top; }
 .fundamentals-table tbody tr:nth-child(even) td { background: var(--zebra); }
 .fundamentals-table .num { text-align: right; }
-.fundamentals-name { font-weight: 500; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.fundamentals-name { font-weight: 500; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .fundamentals-sub { color: var(--muted); font-size: 12px; }
 
 /* Sortierbare Fundamentaldaten, Warn-Dialog, Vollbild */
@@ -418,9 +422,7 @@ body.scroll-locked { overflow: hidden; }
   .fundamentals-dialog-inner { max-height: 92vh; max-height: 92dvh; }
   .fundamentals-dialog-head { padding: 14px; }
   .fundamentals-dialog-head h2 { font-size: 16px; }
-  .fundamentals-dialog-foot { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 14px 28px; gap: 8px; }
-  .fundamentals-dialog-foot > span:first-child { display: none; }
-  .fundamentals-actions { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+  .fundamentals-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
   .fundamentals-actions .btn-secondary { justify-content: center; white-space: nowrap; }
   #fundamentalsExportButton { width: 40px; height: 40px; padding: 0; }
   #fundamentalsResetButton { order: 3; grid-column: 1 / -1; text-align: center; }
@@ -578,7 +580,8 @@ body.scroll-locked { overflow: hidden; }
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
       <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2></div>
-      <button class="btn-secondary" id="fundamentalsCloseButton" type="button">Schließen</button>
+      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-link" id="fundamentalsResetButton" type="button">Zurücksetzen</button></span>
+      <button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="fundamentals-jumpbar" id="fundamentalsJumpBar" role="toolbar" aria-label="Zu Kategorie springen"></div>
     <div class="fundamentals-scroll">
@@ -586,10 +589,6 @@ body.scroll-locked { overflow: hidden; }
         <thead><tr id="fundamentalsCategoryRow"></tr><tr id="fundamentalsHeaderRow"></tr></thead>
         <tbody id="fundamentalsTableBody"></tbody>
       </table>
-    </div>
-    <div class="fundamentals-dialog-foot">
-      <span></span>
-      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-link" id="fundamentalsResetButton" type="button">Zurücksetzen</button></span>
     </div>
   </div>
 </dialog>
@@ -1735,7 +1734,11 @@ body.scroll-locked { overflow: hidden; }
         button.type = 'button';
         button.className = 'jump-button';
         button.textContent = category.title;
-        button.addEventListener('click', () => scrollToFundamentalsCategory(index));
+        button.addEventListener('click', () => {
+          scrollToFundamentalsCategory(index);
+          byId('fundamentalsJumpBar').classList.remove('is-open');
+          byId('fundamentalsJumpToggle').setAttribute('aria-expanded', 'false');
+        });
         bar.appendChild(button);
       });
     }
@@ -2287,8 +2290,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.15.5',
-  built: '2026-12-11T11:43:00+01:00'
+  number: '1.15.7',
+  built: '2026-12-11T11:51:00+01:00'
 };
 </script>
 <script>
