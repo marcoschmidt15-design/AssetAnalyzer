@@ -96,6 +96,7 @@ button { font-family: inherit; cursor: pointer; }
 /* Sprungleiste zu den Kategorien */
 .fundamentals-jumpbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
 .fundamentals-jumpbar:empty { display: none; }
+.jump-toggle { display: none; }
 .jump-button { padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
 .jump-button:hover, .jump-button:focus-visible { border-color: var(--accent); color: var(--accent); }
 /* Chrome lässt modale Dialoge standardmäßig selbst scrollen: nur der Inhaltsbereich darf scrollen */
@@ -367,6 +368,9 @@ body.scroll-locked { overflow: hidden; }
 
 @media (max-width: 720px) {
   body { font-size: 15px; }
+  .fundamentals-jumpbar { display: none; }
+  .fundamentals-jumpbar.is-open { display: flex; }
+  .jump-toggle { display: inline-flex; }
   .nav { height: auto; min-height: 60px; padding: 8px 14px; gap: 10px; }
   .brand { min-width: 0; gap: 10px; }
   .brand img { width: 36px; height: 36px; flex: none; }
@@ -573,7 +577,7 @@ body.scroll-locked { overflow: hidden; }
 <dialog class="fundamentals-dialog" id="fundamentalsDialog" aria-labelledby="fundamentalsTitle">
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
-      <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2><div class="fundamentals-sub" id="fundamentalsSummary"></div></div>
+      <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2></div>
       <button class="btn-secondary" id="fundamentalsCloseButton" type="button">Schließen</button>
     </div>
     <div class="fundamentals-jumpbar" id="fundamentalsJumpBar" role="toolbar" aria-label="Zu Kategorie springen"></div>
@@ -584,8 +588,8 @@ body.scroll-locked { overflow: hidden; }
       </table>
     </div>
     <div class="fundamentals-dialog-foot">
-      <span id="fundamentalsTimestamp"></span>
-      <span class="fundamentals-actions"><button class="btn-secondary" id="fundamentalsExportButton" type="button">HTML exportieren</button><button class="btn-link" id="fundamentalsResetButton" type="button">Zurücksetzen</button><button class="btn-secondary" id="fundamentalsReloadButton" type="button">Neu laden</button></span>
+      <span></span>
+      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary" id="fundamentalsExportButton" type="button">HTML exportieren</button><button class="btn-link" id="fundamentalsResetButton" type="button">Zurücksetzen</button><button class="btn-secondary" id="fundamentalsReloadButton" type="button">Neu laden</button></span>
     </div>
   </div>
 </dialog>
@@ -988,9 +992,8 @@ body.scroll-locked { overflow: hidden; }
       fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
       drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
       badge: byId('activeModuleBadge'),
-      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsCloseButton: byId('fundamentalsCloseButton'), fundamentalsReloadButton: byId('fundamentalsReloadButton'), fundamentalsSummary: byId('fundamentalsSummary'),
-      fundamentalsTableBody: byId('fundamentalsTableBody'),
-      fundamentalsTimestamp: byId('fundamentalsTimestamp'), fundamentalsResetButton: byId('fundamentalsResetButton'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
+      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsJumpToggle: byId('fundamentalsJumpToggle'), fundamentalsCloseButton: byId('fundamentalsCloseButton'), fundamentalsReloadButton: byId('fundamentalsReloadButton'),
+      fundamentalsTableBody: byId('fundamentalsTableBody'), fundamentalsResetButton: byId('fundamentalsResetButton'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
     };
     const moduleCheckboxes = Array.from(document.querySelectorAll('input[data-module]'));
 
@@ -1301,15 +1304,30 @@ body.scroll-locked { overflow: hidden; }
       ];
     }
 
-    /** Stufenlose Farbe für den Fear & Greed Score: 0 = Rot (Hue 0), 50 = Gelb, 100 = Grün (Hue 120). */
-    function fearGreedColor(score) {
-      const clamped = Math.max(0, Math.min(100, score));
-      return `hsl(${Math.round(clamped * 1.2)}, 72%, 36%)`;
+    /** Gemeinsame Farbskala für wertabhängige Farben: t = 0 maximal Rot (#D20000), t = 1 maximal Grün (#038901), dazwischen Orange, Gelb und Hellgrün. */
+    function valueScaleColor(t) {
+      const stops = [
+        [0, [0xD2, 0x00, 0x00]], [0.3, [0xFF, 0x54, 0x01]], [0.5, [0xFD, 0xCF, 0x00]],
+        [0.75, [0x73, 0xD6, 0x45]], [0.87, [0x3C, 0xB3, 0x4B]], [1, [0x03, 0x89, 0x01]],
+      ];
+      const v = Math.max(0, Math.min(1, t));
+      for (let i = 1; i < stops.length; i++) {
+        if (v <= stops[i][0]) {
+          const [t0, c0] = stops[i - 1];
+          const [t1, c1] = stops[i];
+          const k = (v - t0) / (t1 - t0);
+          return 'rgb(' + c0.map((c, j) => Math.round(c + (c1[j] - c) * k)).join(', ') + ')';
+        }
+      }
+      return 'rgb(3, 137, 1)';
     }
-    /** Stufenlose Farbe für den VIX: ab 12 grün, ab 35 tiefrot (hohe Schwankung = schlecht). */
+/** Stufenlose Farbe für den Fear & Greed Score: 0 = Rot (Hue 0), 50 = Gelb, 100 = Grün (Hue 120). */
+    function fearGreedColor(score) {
+      return valueScaleColor(score / 100);
+    }
+/** Stufenlose Farbe für den VIX: ab 12 grün, ab 35 tiefrot (hohe Schwankung = schlecht). */
     function vixColor(price) {
-      const t = Math.max(0, Math.min(1, (price - 12) / (35 - 12)));
-      return `hsl(${Math.round(120 * (1 - t))}, 72%, ${Math.round(36 - 6 * t)}%)`;
+      return valueScaleColor(1 - (price - 12) / (35 - 12));
     }
     /** Liefert die Farbe für eine Zelle der Marktstatus-Tabelle (Fear & Greed und VIX inkl. Vorwoche), sonst null. */
     function markerColorFor(data, rowIndex, index) {
@@ -1483,10 +1501,9 @@ body.scroll-locked { overflow: hidden; }
       recommendation: (v) => (v ? (RECOMMENDATION_LABELS[v] || String(v).replace(/_/g, ' ')) : null),
     };
     /** Baut eine Tabellenspalte für ein Feld; sort = Sortierwert, text = Anzeigetext (null = fehlt). */
-    /** Schriftfarbe für eine Kursveränderung in Prozent: stufenlos von dunkelrot (-10 % und darunter) über Dunkelgelb (0 %) bis dunkelgrün (+10 % und darüber). */
+/** Schriftfarbe für eine Kursveränderung in Prozent: stufenlos von dunkelrot (-10 % und darunter) über Dunkelgelb (0 %) bis dunkelgrün (+10 % und darüber). */
     function changeColor(percent) {
-      const t = Math.max(0, Math.min(1, (percent + 10) / 20));
-      return 'hsl(' + Math.round(120 * t) + ', 65%, 28%)';
+      return valueScaleColor((percent + 10) / 20);
     }
     /** Spalte für eine Kursveränderung: Vorzeichen, zwei Nachkommastellen und Farbe nach changeColor. */
     function makeChangeColumn(key, label) {
@@ -1779,9 +1796,7 @@ body.scroll-locked { overflow: hidden; }
       renderFundamentalsHeader();
       const vis = getVisibleFundamentals();
       const removed = (f.removed || 0) + (f.data.length - vis.length);
-      dom.fundamentalsSummary.textContent = vis.filter(isLoaded).length + ' von ' + vis.length + ' Werten geladen' + (removed ? ' · ' + removed + ' ohne Treffer entfernt' : '') + (f.skipped ? ' · ' + f.skipped + ' andere Typen übersprungen' : '');
       const date = new Date(f.fetchedAt);
-      dom.fundamentalsTimestamp.textContent = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
       getSortedFundamentals().forEach((d) => {
         const tr = document.createElement('tr');
         FUNDAMENTALS_COLUMNS.forEach((c, i) => {
@@ -1973,6 +1988,11 @@ body.scroll-locked { overflow: hidden; }
     dom.fundamentalsCloseButton.addEventListener('click', () => dom.fundamentalsDialog.close());
     dom.fundamentalsDialog.addEventListener('click', (e) => { if (e.target === dom.fundamentalsDialog) dom.fundamentalsDialog.close(); });
     dom.fundamentalsReloadButton.addEventListener('click', () => { dom.fundamentalsDialog.close(); startFundamentalsLoad(); });
+    dom.fundamentalsJumpToggle.addEventListener('click', () => {
+      const open = !dom.fundamentalsJumpBar.classList.contains('is-open');
+      dom.fundamentalsJumpBar.classList.toggle('is-open', open);
+      dom.fundamentalsJumpToggle.setAttribute('aria-expanded', String(open));
+    });
     dom.fundamentalsResetButton.addEventListener('click', () => { fundamentals = null; renderFundamentals(); dom.fundamentalsDialog.close(); });
 
     /** Zeigt in Spalten wie „Depotanteil (%)“ einen schmalen Balken unter dem Wert (nur Werte von 0 bis 100). */
@@ -2262,8 +2282,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.15.1',
-  built: '2026-12-11T09:39:00+01:00'
+  number: '1.15.3',
+  built: '2026-12-11T11:33:00+01:00'
 };
 </script>
 <script>
