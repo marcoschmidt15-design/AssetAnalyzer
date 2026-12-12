@@ -103,6 +103,8 @@ button { font-family: inherit; cursor: pointer; }
 /* Inhaltszellen weiß; nur Überschriften und Kategorien farbig, Spalte Unternehmen unverändert */
 .fundamentals-table tbody td:not(:first-child) { background: #FFFFFF !important; }
 .fundamentals-table tbody tr:nth-child(even) td:not(:first-child) { background: #FFFFFF !important; }
+/* Balkendiagramme: weniger Innenabstand, mehr Höhe */
+.fundamentals-table td.spark-cell { padding: 4px 8px; vertical-align: middle; }
 /* Unternehmens-Link: Aussehen wie bisher */
 .fundamentals-link { display: block; color: inherit; text-decoration: none; }
 /* Unternehmensspalte schmaler */
@@ -1527,23 +1529,24 @@ body.scroll-locked { overflow: hidden; }
           const max = Math.max(...values.map((v) => (v === null ? 0 : Math.abs(v))), 0);
           const ns = 'http://www.w3.org/2000/svg';
           const svg = document.createElementNS(ns, 'svg');
-          svg.setAttribute('viewBox', '0 0 88 28');
-          svg.setAttribute('width', '88');
-          svg.setAttribute('height', '28');
+          svg.setAttribute('viewBox', '0 0 66 56');
+          svg.setAttribute('width', '66');
+          svg.setAttribute('height', '56');
           svg.setAttribute('role', 'img');
           svg.setAttribute('aria-label', label);
           values.forEach((v, i) => {
             if (v === null || max === 0) return;
-            const h = Math.max(1, (Math.abs(v) / max) * 26);
+            const h = Math.max(1, (Math.abs(v) / max) * 52);
             const rect = document.createElementNS(ns, 'rect');
-            rect.setAttribute('x', String(i * 19));
-            rect.setAttribute('y', String(28 - h));
-            rect.setAttribute('width', '12');
+            rect.setAttribute('x', String(i * 14));
+            rect.setAttribute('y', String(56 - h));
+            rect.setAttribute('width', '10');
             rect.setAttribute('height', String(h));
             rect.setAttribute('rx', '2');
-            rect.setAttribute('fill', v < 0 ? '#DC2626' : i === 4 ? '#2563EB' : '#94A3B8');
+            rect.setAttribute('fill', v < 0 ? '#DC2626' : i === 3 ? '#2563EB' : i === 4 ? '#CBD5E1' : '#94A3B8');
             svg.appendChild(rect);
           });
+          td.classList.add('spark-cell');
           td.appendChild(svg);
         },
       };
@@ -2344,8 +2347,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.13',
-  built: '2026-12-12T21:05:00+01:00'
+  number: '1.17.14',
+  built: '2026-12-12T21:15:00+01:00'
 };
 </script>
 <script>
