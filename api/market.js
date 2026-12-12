@@ -10,7 +10,7 @@ const REQUEST_TIMEOUT_MS = 8000;
 const CNN_FEAR_GREED_URL = 'https://production.dataviz.cnn.io/index/fearandgreed/graphdata';
 const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/';
 // Leitzinsen: FRED (monatlicher Effektivzins der Fed) und EZB-Einlagesatz (Data Portal, täglich)
-const FED_FUNDS_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS';
+const FED_FUNDS_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFF'; // täglicher Effective Federal Funds Rate
 const ECB_DEPOSIT_RATE_CSV_URL = 'https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&lastNObservations=2';
 
 // Schwellen für das Gesamtsignal
@@ -44,7 +44,7 @@ function parseRateSeries(csv) {
   const lines = csv.trim().split(/\r?\n/);
   const header = lines[0].split(',').map((h) => h.replace(/"/g, '').trim());
   const dateIndex = header.findIndex((h) => /^(observation_date|DATE|TIME_PERIOD)$/i.test(h));
-  const exactValue = header.findIndex((h) => /^(FEDFUNDS|OBS_VALUE)$/i.test(h));
+  const exactValue = header.findIndex((h) => /^(DFF|FEDFUNDS|OBS_VALUE)$/i.test(h));
   const valueIndex = exactValue >= 0 ? exactValue : header.findIndex((h, i) => i !== dateIndex && h !== '');
   if (dateIndex < 0 || valueIndex < 0) throw new Error('CSV-Format unerwartet');
   const rows = lines.slice(1)
