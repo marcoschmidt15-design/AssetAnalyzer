@@ -183,14 +183,22 @@ async function fetchPriceChanges(symbol) {
 
 /** Jahreswerte für Umsatz und EBIT: zuerst über die Zeitreihen, bei Lücken über die Gewinn-und-Verlust-Historie der Kurs-Zusammenfassung. */
 async function fetchAnnualHistory(symbol) {
-  let series = null;
+  // Zeitreihen liefern EBIT oft, Umsatz manchmal nicht: fehlt der Umsatz, wird er über die Gewinn-und-Verlust-Historie ergänzt
+  let series = { revenueHistory: null, ebitHistory: null };
   try {
     series = await fetchAnnualHistoryFromTimeseries(symbol);
   } catch (err) {
     if (err.status === 429) throw err;
   }
-  if (series && (series.revenueHistory || series.ebitHistory)) return series;
-  return fetchAnnualHistoryFromIncomeStatements(symbol);
+  if (!series.revenueHistory) {
+    try {
+      const alt = await fetchAnnualHistoryFromIncomeStatements(symbol);
+      series = { revenueHistory: alt.revenueHistory, ebitHistory: series.ebitHistory || alt.ebitHistory };
+    } catch (err) {
+      if (err.status === 429) throw err;
+    }
+  }
+  return series;
 }
 
 /** Gewinn-und-Verlust-Historie (Umsatz, EBIT) der letzten Geschäftsjahre aus der Kurs-Zusammenfassung. */
