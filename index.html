@@ -1304,7 +1304,7 @@ body.scroll-locked { overflow: hidden; }
         ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
         ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : 'nicht abrufbar', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : (fedError ? fedError.replace('Fed-Leitzins: ', '') : 'Quelle prüfen')],
         ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : 'nicht abrufbar', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : (ecbError ? ecbError.replace('EZB-Einlagesatz: ', '') : 'Quelle prüfen')],
-        ['S&P 500', formatNumber(sp500.price), formatNumber(sp500.fiveDaysAgo), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
+        ['S&P 500', formatNumber(sp500.price, 0), formatNumber(sp500.fiveDaysAgo, 0), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
       ];
     }
 
@@ -2306,8 +2306,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.5',
-  built: '2026-12-12T11:14:00+01:00'
+  number: '1.17.6',
+  built: '2026-12-12T11:15:00+01:00'
 };
 </script>
 <script>
