@@ -305,7 +305,7 @@ dialog:modal { overflow: hidden; }
 
 /* Eingangsanimation: icon512.png 2 Sekunden, danach Fade zur App */
 .intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0D1528; transition: opacity .8s ease; }
-.intro img { width: 120px; max-width: 60vw; height: auto; opacity: 0; transition: opacity .6s ease; }
+.intro img { width: 120px; max-width: 60vw; height: auto; opacity: 0; transform: translateY(-12vh); transition: opacity .6s ease; }
 .intro img.is-visible { opacity: 1; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .intro, .intro img { transition: none; } }
@@ -334,9 +334,11 @@ dialog:modal { overflow: hidden; }
 .share-url:hover { text-decoration: underline; }
 
 /* Marktstatus */
+.marktstatus-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+.marktstatus-table th:last-child, .marktstatus-table td:last-child { min-width: 200px; white-space: normal; }
 .marktstatus-btn { width: 100%; justify-content: center; margin-top: 10px; }
 .marktstatus { margin-top: 12px; }
-.marktstatus-signal { display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.marktstatus-signal { display: inline-block; white-space: nowrap; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
 .marktstatus-signal.is-fear { background: #DCFCE7; color: #166534; }
 .marktstatus-signal.is-greed { background: #FEE2E2; color: #991B1B; }
 .marktstatus-signal.is-neutral, .marktstatus-signal.is-unknown { background: #F1F5F9; color: #334155; }
@@ -373,6 +375,8 @@ body.scroll-locked { overflow: hidden; }
   .fundamentals-jumpbar { display: none; }
   .fundamentals-jumpbar.is-open { display: flex; }
   .jump-toggle { display: inline-flex; }
+  .fundamentals-scroll { padding-bottom: 32px; }
+  .marktstatus-dialog .marktstatus { padding-bottom: 40px; }
   .nav { height: auto; min-height: 60px; padding: 8px 14px; gap: 10px; }
   .brand { min-width: 0; gap: 10px; }
   .brand img { width: 36px; height: 36px; flex: none; }
@@ -572,7 +576,7 @@ body.scroll-locked { overflow: hidden; }
 <dialog class="fundamentals-dialog" id="fundamentalsDialog" aria-labelledby="fundamentalsTitle">
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
-      <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2></div>
+      <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2><div class="fundamentals-sub">Kennzahlen und Kursverlauf</div></div>
       <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
           </div>
     <div class="fundamentals-jumpbar" id="fundamentalsJumpBar" role="toolbar" aria-label="Zu Kategorie springen"></div>
@@ -1340,7 +1344,10 @@ body.scroll-locked { overflow: hidden; }
       const signal = MARKET_SIGNAL_LABELS[data.signal] || MARKET_SIGNAL_LABELS.UNKNOWN;
       const badge = document.createElement('div');
       badge.className = 'marktstatus-signal ' + signal.cssClass;
-      badge.textContent = 'Gesamtsignal: ' + signal.text + ' · ' + signal.hint;
+      badge.textContent = 'Gesamtsignal: ' + signal.text;
+      const hint = document.createElement('p');
+      hint.className = 'marktstatus-hint';
+      hint.textContent = signal.hint;
 
       const table = document.createElement('table');
       table.className = 'marktstatus-table';
@@ -1374,7 +1381,7 @@ body.scroll-locked { overflow: hidden; }
       scroll.className = 'table-wrap';
       scroll.appendChild(table);
 
-      box.append(badge, scroll);
+      box.append(badge, hint, scroll);
       box.classList.remove('hidden');
     }
 
@@ -2286,8 +2293,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.16.0',
-  built: '2026-12-11T14:30:00+01:00'
+  number: '1.16.1',
+  built: '2026-12-12T10:33:00+01:00'
 };
 </script>
 <script>
