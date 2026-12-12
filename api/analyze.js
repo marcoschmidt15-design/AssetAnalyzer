@@ -24,6 +24,7 @@ const FUNDAMENTALS_FIELDS = [
   'sector', 'industry', 'pegRatio', 'priceToBook', 'revenueGrowth', 'operatingMargins', 'profitMargins', 'returnOnEquity',
   'debtToEquity', 'payoutRatio', 'beta', 'earningsGrowth', 'freeCashflow', 'enterpriseToEbitda', 'targetLowPrice',
   'targetHighPrice', 'numberOfAnalystOpinions',
+  'revenueHistory', 'ebitHistory', 'revenueEstimateNextYear',
 ];
 
 // Übernimmt nur bekannte Felder mit einfachen Typen (keine freien Texte ins Prompt schleusen)
@@ -36,7 +37,12 @@ function sanitizeFundamentals(input) {
       const out = {};
       for (const key of FUNDAMENTALS_FIELDS) {
         const v = d[key];
-        out[key] = typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' ? v.slice(0, 80) : null;
+        if (Array.isArray(v)) {
+          // Jahreswerte: nur Jahr und Wert, höchstens die letzten drei Jahre
+          out[key] = v.filter((e) => e && Number.isFinite(e.year) && Number.isFinite(e.value)).slice(-3).map((e) => ({ year: e.year, value: e.value }));
+        } else {
+          out[key] = typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' ? v.slice(0, 80) : null;
+        }
       }
       return out;
     });
@@ -52,7 +58,7 @@ function buildFundamentalsPromptBlock(verifiedFundamentals) {
     'Nutze für KGV, Dividendenrendite, aktuellen Kurs und 52-Wochen-Spanne zwingend die folgenden vorab abgerufenen ' +
     'Echtzeit-Daten statt eigener Schätzungen. Nur wenn ein Feld hier null ist oder eine Position fehlt, darfst du Werte annehmen oder schätzen und kennzeichnest sie mit ~. ' +
     'Hinweise: dividendYield ist in Prozent angegeben, Kurse und Dividenden je Aktie sind in der Währung des Feldes currency, ' +
-    'trailingPE ist das aktuelle KGV, forwardPE das erwartete KGV. Wachstumsraten, Margen, returnOnEquity, returnOnAssets und payoutRatio sind Dezimalbrüche (0,245 = 24,5 %), debtToEquity ist bereits in Prozent. Ordne die Daten über die ISIN den Positionen im Dokument zu: ' +
+    'trailingPE ist das aktuelle KGV, forwardPE das erwartete KGV. revenueHistory und ebitHistory sind Jahreswerte (year, value) in der Währung des Wertes, älteste Jahre zuerst; revenueEstimateNextYear ist die Umsatzschätzung für das Folgejahr. Nutze diese Reihen für Umsatz- und Gewinnwachstum. Wachstumsraten, Margen, returnOnEquity, returnOnAssets und payoutRatio sind Dezimalbrüche (0,245 = 24,5 %), debtToEquity ist bereits in Prozent. Ordne die Daten über die ISIN den Positionen im Dokument zu: ' +
     JSON.stringify(verifiedFundamentals.items)
   );
 }
