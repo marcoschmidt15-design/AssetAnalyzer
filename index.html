@@ -308,7 +308,7 @@ dialog:modal { overflow: hidden; }
 
 /* Eingangsanimation: icon512.png 2 Sekunden, danach Fade zur App */
 .intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0D1528; transition: opacity .8s ease; }
-.intro img { width: 120px; max-width: 60vw; height: auto; opacity: 0; transform: translateY(-12vh); transition: opacity .6s ease; }
+.intro img { width: 120px; max-width: 60vw; height: auto; opacity: 0; transform: translateY(-7vh); transition: opacity .6s ease; }
 .intro img.is-visible { opacity: 1; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .intro, .intro img { transition: none; } }
@@ -879,7 +879,7 @@ body.scroll-locked { overflow: hidden; }
     });
   }
   // Farben der Kategorien in der Fundamentaldaten-Tabelle: [Kopfzeile, Zellen]
-  const FUNDAMENTALS_CATEGORY_COLORS = [['#E2E8F0', '#F8FAFC'], ['#DBEAFE', '#F4F8FF'], ['#EDE9FE', '#F8F6FF'], ['#DCFCE7', '#F3FCF6'], ['#CCFBF1', '#F1FDFA'], ['#E0E7FF', '#F5F7FF'], ['#ECFCCB', '#F8FEEA'], ['#E0F2FE', '#F2FAFE'], ['#CFFAFE', '#ECFEFF']];
+  const FUNDAMENTALS_CATEGORY_COLORS = [['#F2D5E0', '#FBEEF3'], ['#F5C99A', '#FDF0E2'], ['#F5E8B5', '#FCF8E4'], ['#DCE3C2', '#F1F4E7'], ['#CCDBC3', '#EDF4EA'], ['#AEC6BC', '#EAF2EF'], ['#A9C5DB', '#E8F1F8'], ['#CDD9F6', '#EEF2FC'], ['#E1CDE3', '#F5EEF6']];
   /** CSS-Regeln für die Kategoriefarben; die Selektoren unterscheiden sich zwischen Seite und Export. */
   const buildCategoryCss = (headSelector, cellSelector) => FUNDAMENTALS_CATEGORY_COLORS.map(([head, cell], index) => headSelector + '.cat-' + index + '{background:' + head + '}' + cellSelector + '.cat-' + index + '{background-color:' + cell + '}').join('');
   const EXPORT_CATEGORY_STYLES = '.fundamentals-export td:first-child,.fundamentals-export thead tr:first-child th:first-child{position:sticky;left:0;z-index:2}.fundamentals-export thead tr:first-child th:first-child{z-index:4;vertical-align:middle}.category-head{text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#334155;white-space:nowrap}.cat-start{border-left:2px solid #CBD5E1}.trend-arrow{white-space:nowrap}';
@@ -1298,8 +1298,8 @@ body.scroll-locked { overflow: hidden; }
         ['Fear & Greed Index', fng.score == null ? '–' : formatNumber(fng.score, 1) + (fngRating ? ' · ' + fngRating : ''), formatNumber(fng.previousWeek, 1), fngClass],
         ['VIX (Volatilität)', vix.price == null ? '–' : formatNumber(vix.price) + ' · ' + (vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig' : 'Normal'), formatNumber(vix.fiveDaysAgo), vixClass],
         ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
-        ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : '–', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : '–'],
-        ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : '–', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : '–'],
+        ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : 'nicht abrufbar', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : 'Quelle prüfen'],
+        ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : 'nicht abrufbar', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : 'Quelle prüfen'],
         ['S&P 500', formatNumber(sp500.price), formatNumber(sp500.fiveDaysAgo), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
       ];
     }
@@ -1387,6 +1387,12 @@ body.scroll-locked { overflow: hidden; }
       scroll.appendChild(table);
 
       box.append(badge, hint, scroll);
+      if (data.errors && data.errors.length) {
+        const notice = document.createElement('p');
+        notice.className = 'marktstatus-hint';
+        notice.textContent = 'Nicht abrufbar: ' + data.errors.join('; ');
+        box.appendChild(notice);
+      }
       box.classList.remove('hidden');
     }
 
@@ -2298,8 +2304,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.0',
-  built: '2026-12-12T10:42:00+01:00'
+  number: '1.17.1',
+  built: '2026-12-12T10:48:00+01:00'
 };
 </script>
 <script>
