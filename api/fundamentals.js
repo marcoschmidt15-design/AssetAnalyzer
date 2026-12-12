@@ -181,7 +181,37 @@ async function fetchPriceChanges(symbol) {
   return changes;
 }
 
+/** Jahreswerte für Umsatz und EBIT: zuerst über die Zeitreihen, bei Lücken über die Gewinn-und-Verlust-Historie der Kurs-Zusammenfassung. */
 async function fetchAnnualHistory(symbol) {
+  let series = null;
+  try {
+    series = await fetchAnnualHistoryFromTimeseries(symbol);
+  } catch (err) {
+    if (err.status === 429) throw err;
+  }
+  if (series && (series.revenueHistory || series.ebitHistory)) return series;
+  return fetchAnnualHistoryFromIncomeStatements(symbol);
+}
+
+/** Gewinn-und-Verlust-Historie (Umsatz, EBIT) der letzten Geschäftsjahre aus der Kurs-Zusammenfassung. */
+async function fetchAnnualHistoryFromIncomeStatements(symbol) {
+  const data = await fetchYahooJson(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=incomeStatementHistory`, true);
+  const statements = data?.quoteSummary?.result?.[0]?.incomeStatementHistory?.incomeStatementHistory || [];
+  const toSeries = (field) => statements
+    .map((st) => ({
+      year: new Date(((st.endDate && st.endDate.raw) || 0) * 1000).getUTCFullYear(),
+      value: st[field] && typeof st[field].raw === 'number' ? st[field].raw : null,
+    }))
+    .filter((e) => e.year > 0 && e.value !== null)
+    .sort((a, b) => a.year - b.year)
+    .slice(-3);
+  const revenue = toSeries('totalRevenue');
+  const ebit = toSeries('ebit');
+  return { revenueHistory: revenue.length ? revenue : null, ebitHistory: ebit.length ? ebit : null };
+}
+
+/** Jahreswerte für Umsatz und EBIT über die Zeitreihen-Schnittstelle. */
+async function fetchAnnualHistoryFromTimeseries(symbol) {
   const now = Math.floor(Date.now() / 1000);
   const url = `https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(symbol)}?type=annualTotalRevenue,annualEBIT&merge=false&padTimeSeries=true&period1=${now - 6 * 365 * 86400}&period2=${now}`;
   const data = await fetchYahooJson(url, true);
