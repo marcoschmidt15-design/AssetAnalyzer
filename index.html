@@ -1506,6 +1506,48 @@ body.scroll-locked { overflow: hidden; }
     function changeColor(percent) {
       return valueScaleColor((percent + 10) / 20);
     }
+    /** Minimalistisches Balkendiagramm (5 Balken, ohne Beschriftung): GJ -2, GJ -1, letztes GJ, letzte 12 Monate, Folgejahr. */
+    function makeSparkColumn(key, label, source) {
+      const valuesOf = (d) => {
+        const hist = (source === 'revenue' ? d.revenueHistory : d.ebitHistory) || [];
+        const back = (n) => (hist[hist.length - 1 - n] && typeof hist[hist.length - 1 - n].value === 'number' ? hist[hist.length - 1 - n].value : null);
+        const isRevenue = source === 'revenue';
+        return [
+          back(2), back(1), back(0),
+          isRevenue && typeof d.totalRevenue === 'number' ? d.totalRevenue : null,
+          isRevenue && typeof d.revenueEstimateNextYear === 'number' ? d.revenueEstimateNextYear : null,
+        ];
+      };
+      return {
+        key, label, num: false,
+        sort: (d) => { const v = valuesOf(d).filter((x) => x !== null); return v.length ? v[v.length - 1] : null; },
+        text: (d) => (valuesOf(d).some((x) => x !== null) ? '' : null),
+        render: (td, row) => {
+          const values = valuesOf(row);
+          const max = Math.max(...values.map((v) => (v === null ? 0 : Math.abs(v))), 0);
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('viewBox', '0 0 88 28');
+          svg.setAttribute('width', '88');
+          svg.setAttribute('height', '28');
+          svg.setAttribute('role', 'img');
+          svg.setAttribute('aria-label', label);
+          values.forEach((v, i) => {
+            if (v === null || max === 0) return;
+            const h = Math.max(1, (Math.abs(v) / max) * 26);
+            const rect = document.createElementNS(ns, 'rect');
+            rect.setAttribute('x', String(i * 19));
+            rect.setAttribute('y', String(28 - h));
+            rect.setAttribute('width', '12');
+            rect.setAttribute('height', String(h));
+            rect.setAttribute('rx', '2');
+            rect.setAttribute('fill', v < 0 ? '#DC2626' : i === 4 ? '#2563EB' : '#94A3B8');
+            svg.appendChild(rect);
+          });
+          td.appendChild(svg);
+        },
+      };
+    }
     /** Spalte für eine Kursveränderung: Vorzeichen, zwei Nachkommastellen und Farbe nach changeColor. */
     function makeChangeColumn(key, label) {
       return {
@@ -1626,9 +1668,11 @@ body.scroll-locked { overflow: hidden; }
         makeHistoryColumn('revenueHistory', 2, 'Umsatz (GJ −2)'), makeHistoryColumn('revenueHistory', 1, 'Umsatz (GJ −1)'), makeHistoryColumn('revenueHistory', 0, 'Umsatz (letztes GJ)'),
         makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'),
         makeFieldColumn('revenueEstimateNextYear', 'Umsatz Schätzung Folgejahr (Ø)', 'bigMoney'),
+        makeSparkColumn('revenueSpark', 'Umsatz-Verlauf', 'revenue'),
         makeTrendColumn('revenueTrend', 'Umsatz-Trend', 'revenueHistory', 'revenueEstimateNextYear'),
         makeHistoryColumn('ebitHistory', 2, 'EBIT (GJ −2)'), makeHistoryColumn('ebitHistory', 1, 'EBIT (GJ −1)'), makeHistoryColumn('ebitHistory', 0, 'EBIT (letztes GJ)'),
         makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'),
+        makeSparkColumn('ebitSpark', 'EBIT-Verlauf', 'ebit'),
         makeTrendColumn('ebitTrend', 'EBIT-Trend', 'ebitHistory', null),
       ] },
       { title: 'Dividende & Aktionäre', columns: [
@@ -2300,8 +2344,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.12',
-  built: '2026-12-12T17:41:00+01:00'
+  number: '1.17.13',
+  built: '2026-12-12T21:05:00+01:00'
 };
 </script>
 <script>
