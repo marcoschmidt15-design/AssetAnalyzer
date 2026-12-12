@@ -378,6 +378,7 @@ body.scroll-locked { overflow: hidden; }
   .fundamentals-jumpbar { display: none; }
   .fundamentals-jumpbar.is-open { display: flex; }
   .jump-toggle { display: inline-flex; }
+  .marktstatus-signal { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .fundamentals-scroll { padding-bottom: 32px; }
   .marktstatus-dialog .marktstatus { padding-bottom: 40px; }
   .nav { height: auto; min-height: 60px; padding: 8px 14px; gap: 10px; }
@@ -1351,10 +1352,7 @@ body.scroll-locked { overflow: hidden; }
       const signal = MARKET_SIGNAL_LABELS[data.signal] || MARKET_SIGNAL_LABELS.UNKNOWN;
       const badge = document.createElement('div');
       badge.className = 'marktstatus-signal ' + signal.cssClass;
-      badge.textContent = 'Gesamtsignal: ' + signal.text;
-      const hint = document.createElement('p');
-      hint.className = 'marktstatus-hint';
-      hint.textContent = signal.hint;
+      badge.textContent = 'Gesamtsignal: ' + signal.text + ' · ' + signal.hint;
 
       const table = document.createElement('table');
       table.className = 'marktstatus-table';
@@ -1388,7 +1386,7 @@ body.scroll-locked { overflow: hidden; }
       scroll.className = 'table-wrap';
       scroll.appendChild(table);
 
-      box.append(badge, hint, scroll);
+      box.append(badge, scroll);
       if (data.errors && data.errors.length) {
         const notice = document.createElement('p');
         notice.className = 'marktstatus-hint';
@@ -2307,8 +2305,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.3',
-  built: '2026-12-12T10:53:00+01:00'
+  number: '1.17.4',
+  built: '2026-12-12T11:10:00+01:00'
 };
 </script>
 <script>
