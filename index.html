@@ -98,7 +98,6 @@ button { font-family: inherit; cursor: pointer; }
 /* Sprungleiste zu den Kategorien */
 .fundamentals-jumpbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 14px 18px; min-height: 60px; box-sizing: border-box; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .fundamentals-jumpbar:empty { display: none; }
-.jump-toggle { display: none; }
 .jump-button { flex: none; white-space: nowrap; line-height: 1.3; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
 .jump-button:hover, .jump-button:focus-visible { border-color: var(--accent); color: var(--accent); }
 /* Inhaltszellen weiß; nur Überschriften und Kategorien farbig, Spalte Unternehmen unverändert */
@@ -376,9 +375,6 @@ body.scroll-locked { overflow: hidden; }
 
 @media (max-width: 720px), (hover: none) and (pointer: coarse) {
   body { font-size: 15px; }
-  .fundamentals-jumpbar { display: none; }
-  .fundamentals-jumpbar.is-open { display: flex; }
-  .jump-toggle { display: inline-flex; }
   .marktstatus-signal { font-size: 11px; padding: 6px 8px; letter-spacing: -.01em; }
   .fundamentals-scroll { padding-bottom: 32px; }
   .marktstatus-dialog .marktstatus { padding-bottom: 40px; }
@@ -582,7 +578,7 @@ body.scroll-locked { overflow: hidden; }
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
       <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2><div class="fundamentals-sub">Kennzahlen und Kursverlauf</div></div>
-      <span class="fundamentals-actions"><button class="btn-secondary jump-toggle" id="fundamentalsJumpToggle" type="button" aria-expanded="false" aria-controls="fundamentalsJumpBar">Kategorien</button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+      <span class="fundamentals-actions"><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
           </div>
     <div class="fundamentals-jumpbar" id="fundamentalsJumpBar" role="toolbar" aria-label="Zu Kategorie springen"></div>
     <div class="fundamentals-scroll">
@@ -992,7 +988,7 @@ body.scroll-locked { overflow: hidden; }
       fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
       drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
       badge: byId('activeModuleBadge'),
-      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsJumpToggle: byId('fundamentalsJumpToggle'), fundamentalsCloseButton: byId('fundamentalsCloseButton'),
+      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsCloseButton: byId('fundamentalsCloseButton'),
       fundamentalsTableBody: byId('fundamentalsTableBody'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
     };
     const moduleCheckboxes = Array.from(document.querySelectorAll('input[data-module]'));
@@ -1626,12 +1622,13 @@ body.scroll-locked { overflow: hidden; }
         makeFieldColumn('quickRatio', 'Quick Ratio', 'ratio'), makeFieldColumn('freeCashflow', 'Free Cashflow', 'bigMoney'),
         makeFieldColumn('operatingCashflow', 'Operativer Cashflow', 'bigMoney'),
       ] },
-      { title: 'Umsatz & EBIT HISTORIE', columns: [
-        makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'), makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'),
+      { title: 'Umsatz & EBIT Historie', columns: [
         makeHistoryColumn('revenueHistory', 2, 'Umsatz (GJ −2)'), makeHistoryColumn('revenueHistory', 1, 'Umsatz (GJ −1)'), makeHistoryColumn('revenueHistory', 0, 'Umsatz (letztes GJ)'),
+        makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'),
         makeFieldColumn('revenueEstimateNextYear', 'Umsatz Schätzung Folgejahr (Ø)', 'bigMoney'),
         makeTrendColumn('revenueTrend', 'Umsatz-Trend', 'revenueHistory', 'revenueEstimateNextYear'),
         makeHistoryColumn('ebitHistory', 2, 'EBIT (GJ −2)'), makeHistoryColumn('ebitHistory', 1, 'EBIT (GJ −1)'), makeHistoryColumn('ebitHistory', 0, 'EBIT (letztes GJ)'),
+        makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'),
         makeTrendColumn('ebitTrend', 'EBIT-Trend', 'ebitHistory', null),
       ] },
       { title: 'Dividende & Aktionäre', columns: [
@@ -1742,10 +1739,11 @@ body.scroll-locked { overflow: hidden; }
         button.type = 'button';
         button.className = 'jump-button';
         button.textContent = category.title;
+        const [headerColor, bodyColor] = FUNDAMENTALS_CATEGORY_COLORS[index];
+        button.style.background = headerColor;
+        button.style.borderColor = headerColor;
         button.addEventListener('click', () => {
           scrollToFundamentalsCategory(index);
-          byId('fundamentalsJumpBar').classList.remove('is-open');
-          byId('fundamentalsJumpToggle').setAttribute('aria-expanded', 'false');
         });
         bar.appendChild(button);
       });
@@ -2015,11 +2013,6 @@ body.scroll-locked { overflow: hidden; }
     });
     dom.fundamentalsCloseButton.addEventListener('click', () => dom.fundamentalsDialog.close());
     dom.fundamentalsDialog.addEventListener('click', (e) => { if (e.target === dom.fundamentalsDialog) dom.fundamentalsDialog.close(); });
-    dom.fundamentalsJumpToggle.addEventListener('click', () => {
-      const open = !dom.fundamentalsJumpBar.classList.contains('is-open');
-      dom.fundamentalsJumpBar.classList.toggle('is-open', open);
-      dom.fundamentalsJumpToggle.setAttribute('aria-expanded', String(open));
-    });
 
     /** Zeigt in Spalten wie „Depotanteil (%)“ einen schmalen Balken unter dem Wert (nur Werte von 0 bis 100). */
     function addShareBars(root) {
@@ -2307,8 +2300,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.10',
-  built: '2026-12-12T17:21:00+01:00'
+  number: '1.17.11',
+  built: '2026-12-12T17:30:00+01:00'
 };
 </script>
 <script>
