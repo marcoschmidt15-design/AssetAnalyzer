@@ -338,6 +338,7 @@ dialog:modal { overflow: hidden; }
 
 /* Marktstatus */
 .marktstatus-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+.marktstatus-signal { display: block; width: 100%; box-sizing: border-box; text-align: center; white-space: nowrap; overflow: visible; font-size: 12px; margin-bottom: 10px; }
 .marktstatus-table th:last-child, .marktstatus-table td:last-child { min-width: 200px; white-space: normal; }
 .marktstatus-btn { width: 100%; justify-content: center; margin-top: 10px; }
 .marktstatus { margin-top: 12px; }
@@ -378,7 +379,7 @@ body.scroll-locked { overflow: hidden; }
   .fundamentals-jumpbar { display: none; }
   .fundamentals-jumpbar.is-open { display: flex; }
   .jump-toggle { display: inline-flex; }
-  .marktstatus-signal { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .marktstatus-signal { font-size: 11px; padding: 6px 8px; letter-spacing: -.01em; }
   .fundamentals-scroll { padding-bottom: 32px; }
   .marktstatus-dialog .marktstatus { padding-bottom: 40px; }
   .nav { height: auto; min-height: 60px; padding: 8px 14px; gap: 10px; }
@@ -2305,8 +2306,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.4',
-  built: '2026-12-12T11:10:00+01:00'
+  number: '1.17.5',
+  built: '2026-12-12T11:14:00+01:00'
 };
 </script>
 <script>
