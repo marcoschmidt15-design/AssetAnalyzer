@@ -879,7 +879,7 @@ body.scroll-locked { overflow: hidden; }
     });
   }
   // Farben der Kategorien in der Fundamentaldaten-Tabelle: [Kopfzeile, Zellen]
-  const FUNDAMENTALS_CATEGORY_COLORS = [['#F2D5E0', '#FBEEF3'], ['#F5C99A', '#FDF0E2'], ['#F5E8B5', '#FCF8E4'], ['#DCE3C2', '#F1F4E7'], ['#CCDBC3', '#EDF4EA'], ['#AEC6BC', '#EAF2EF'], ['#A9C5DB', '#E8F1F8'], ['#CDD9F6', '#EEF2FC'], ['#E1CDE3', '#F5EEF6']];
+  const FUNDAMENTALS_CATEGORY_COLORS = [['#E2E8F0', '#F8FAFC'], ['#F5C99A', '#FDF0E2'], ['#F5E8B5', '#FCF8E4'], ['#DCE3C2', '#F1F4E7'], ['#CCDBC3', '#EDF4EA'], ['#AEC6BC', '#EAF2EF'], ['#A9C5DB', '#E8F1F8'], ['#CDD9F6', '#EEF2FC'], ['#E1CDE3', '#F5EEF6']];
   /** CSS-Regeln für die Kategoriefarben; die Selektoren unterscheiden sich zwischen Seite und Export. */
   const buildCategoryCss = (headSelector, cellSelector) => FUNDAMENTALS_CATEGORY_COLORS.map(([head, cell], index) => headSelector + '.cat-' + index + '{background:' + head + '}' + cellSelector + '.cat-' + index + '{background-color:' + cell + '}').join('');
   const EXPORT_CATEGORY_STYLES = '.fundamentals-export td:first-child,.fundamentals-export thead tr:first-child th:first-child{position:sticky;left:0;z-index:2}.fundamentals-export thead tr:first-child th:first-child{z-index:4;vertical-align:middle}.category-head{text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#334155;white-space:nowrap}.cat-start{border-left:2px solid #CBD5E1}.trend-arrow{white-space:nowrap}';
@@ -1293,13 +1293,15 @@ body.scroll-locked { overflow: hidden; }
       const fngRating = fng.rating ? CNN_RATING_LABELS[fng.rating.toLowerCase()] || fng.rating : null;
       const fngClass = fng.score == null ? '–' : fng.score <= 25 ? 'Antizyklische Chance prüfen' : fng.score >= 75 ? 'Überhitzt, Vorsicht' : 'Ausgeglichen';
       const vixClass = vix.price == null ? '–' : vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig, Vorsicht' : 'Normal';
-      const spChange = sp500.price != null && sp500.fiveDaysAgo ? ((sp500.price - sp500.fiveDaysAgo) / sp500.fiveDaysAgo) * 100 : null;
+      const fedError = (data.errors || []).find((e) => e.startsWith('Fed-Leitzins:'));
+    const ecbError = (data.errors || []).find((e) => e.startsWith('EZB-Einlagesatz:'));
+    const spChange = sp500.price != null && sp500.fiveDaysAgo ? ((sp500.price - sp500.fiveDaysAgo) / sp500.fiveDaysAgo) * 100 : null;
       return [
         ['Fear & Greed Index', fng.score == null ? '–' : formatNumber(fng.score, 1) + (fngRating ? ' · ' + fngRating : ''), formatNumber(fng.previousWeek, 1), fngClass],
         ['VIX (Volatilität)', vix.price == null ? '–' : formatNumber(vix.price) + ' · ' + (vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig' : 'Normal'), formatNumber(vix.fiveDaysAgo), vixClass],
         ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
-        ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : 'nicht abrufbar', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : 'Quelle prüfen'],
-        ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : 'nicht abrufbar', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : 'Quelle prüfen'],
+        ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : 'nicht abrufbar', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : (fedError ? fedError.replace('Fed-Leitzins: ', '') : 'Quelle prüfen')],
+        ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : 'nicht abrufbar', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : (ecbError ? ecbError.replace('EZB-Einlagesatz: ', '') : 'Quelle prüfen')],
         ['S&P 500', formatNumber(sp500.price), formatNumber(sp500.fiveDaysAgo), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
       ];
     }
@@ -1684,6 +1686,7 @@ body.scroll-locked { overflow: hidden; }
       const createSortableHeader = (c) => {
         const th = document.createElement('th');
         th.className = 'sortable cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '');
+        th.style.background = 'color-mix(in srgb, ' + FUNDAMENTALS_CATEGORY_COLORS[c.categoryIndex][0] + ' 75%, white)';
         th.tabIndex = 0;
         const active = c.key === fundamentalsSort.key;
         th.setAttribute('aria-sort', active ? (fundamentalsSort.dir > 0 ? 'ascending' : 'descending') : 'none');
@@ -2304,8 +2307,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.1',
-  built: '2026-12-12T10:48:00+01:00'
+  number: '1.17.3',
+  built: '2026-12-12T10:53:00+01:00'
 };
 </script>
 <script>
