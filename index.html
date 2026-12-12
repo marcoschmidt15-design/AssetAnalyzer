@@ -101,6 +101,9 @@ button { font-family: inherit; cursor: pointer; }
 .jump-toggle { display: none; }
 .jump-button { flex: none; white-space: nowrap; line-height: 1.3; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
 .jump-button:hover, .jump-button:focus-visible { border-color: var(--accent); color: var(--accent); }
+/* Inhaltszellen weiß; nur Überschriften und Kategorien farbig, Spalte Unternehmen unverändert */
+.fundamentals-table tbody td:not(:first-child) { background: #FFFFFF !important; }
+.fundamentals-table tbody tr:nth-child(even) td:not(:first-child) { background: #FFFFFF !important; }
 /* Unternehmens-Link: Aussehen wie bisher */
 .fundamentals-link { display: block; color: inherit; text-decoration: none; }
 /* Unternehmensspalte schmaler */
@@ -1295,6 +1298,8 @@ body.scroll-locked { overflow: hidden; }
         ['Fear & Greed Index', fng.score == null ? '–' : formatNumber(fng.score, 1) + (fngRating ? ' · ' + fngRating : ''), formatNumber(fng.previousWeek, 1), fngClass],
         ['VIX (Volatilität)', vix.price == null ? '–' : formatNumber(vix.price) + ' · ' + (vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig' : 'Normal'), formatNumber(vix.fiveDaysAgo), vixClass],
         ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
+        ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : '–', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : '–'],
+        ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : '–', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : '–'],
         ['S&P 500', formatNumber(sp500.price), formatNumber(sp500.fiveDaysAgo), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
       ];
     }
@@ -2293,8 +2298,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.16.1',
-  built: '2026-12-12T10:33:00+01:00'
+  number: '1.17.0',
+  built: '2026-12-12T10:42:00+01:00'
 };
 </script>
 <script>
