@@ -105,6 +105,13 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-table tbody tr:nth-child(even) td:not(:first-child) { background: #FFFFFF !important; }
 /* Balkendiagramme: weniger Innenabstand, mehr Höhe */
 .fundamentals-table td.spark-cell { padding: 4px 8px; vertical-align: middle; }
+/* Vollbild des Fundamentalfensters */
+.fundamentals-dialog:fullscreen, .fundamentals-dialog.is-fullscreen { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
+.fundamentals-dialog.is-fullscreen { position: fixed; inset: 0; }
+.fundamentals-dialog:fullscreen .fundamentals-dialog-inner, .fundamentals-dialog.is-fullscreen .fundamentals-dialog-inner { max-height: 100vh; height: 100%; }
+/* Balkendiagramme mittig in der Zelle */
+.fundamentals-table td.spark-cell { text-align: center; }
+.fundamentals-table td.spark-cell svg { display: block; margin: 0 auto; }
 /* Unternehmens-Link: Aussehen wie bisher */
 .fundamentals-link { display: block; color: inherit; text-decoration: none; }
 /* Unternehmensspalte schmaler */
@@ -580,7 +587,7 @@ body.scroll-locked { overflow: hidden; }
   <div class="fundamentals-dialog-inner" tabindex="-1">
     <div class="fundamentals-dialog-head">
       <div><h2 id="fundamentalsTitle">Fundamentaldaten</h2><div class="fundamentals-sub">Kennzahlen und Kursverlauf</div></div>
-      <span class="fundamentals-actions"><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+      <span class="fundamentals-actions"><button class="btn-secondary icon-button" id="fundamentalsFullscreenButton" type="button" aria-label="Vollbild" title="Vollbild"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="btn-secondary icon-button" id="fundamentalsExportButton" type="button" aria-label="HTML exportieren" title="HTML exportieren"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button><button class="btn-secondary icon-button" id="fundamentalsCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
           </div>
     <div class="fundamentals-jumpbar" id="fundamentalsJumpBar" role="toolbar" aria-label="Zu Kategorie springen"></div>
     <div class="fundamentals-scroll">
@@ -987,7 +994,7 @@ body.scroll-locked { overflow: hidden; }
       emptyState: byId('emptyState'), loadingState: byId('loadingState'), loadingStatusText: byId('loadingStatusText'),
       analysisOutput: byId('analysisOutput'), resultActionButtons: byId('resultActionButtons'),
       copyMarkdownButton: byId('copyMarkdownButton'), exportAnalysisButton: byId('exportAnalysisButton'), fullscreenButton: byId('fullscreenButton'),
-      fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
+      fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsFullscreenButton: byId('fundamentalsFullscreenButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
       drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
       badge: byId('activeModuleBadge'),
       fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsCloseButton: byId('fundamentalsCloseButton'),
@@ -2230,6 +2237,17 @@ body.scroll-locked { overflow: hidden; }
 
     byId('marktstatusButton').addEventListener('click', onMarketStatusButtonClick);
     loadMarketStatus(); // läuft parallel zur Eingangsanimation
+    byId('fundamentalsFullscreenButton').addEventListener('click', async () => {
+      const dialog = byId('fundamentalsDialog');
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      if (dialog.classList.contains('is-fullscreen')) { dialog.classList.remove('is-fullscreen'); return; }
+      try {
+        await dialog.requestFullscreen();
+      } catch (err) {
+        // Browser ohne Vollbild für Dialoge: Ersatzansicht über die ganze Seite
+        dialog.classList.add('is-fullscreen');
+      }
+    });
     byId('shareButton').addEventListener('click', () => byId('shareDialog').showModal());
     byId('shareCloseButton').addEventListener('click', () => byId('shareDialog').close());
     byId('shareDialog').addEventListener('click', (event) => { if (event.target === byId('shareDialog')) byId('shareDialog').close(); });
@@ -2347,8 +2365,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.14',
-  built: '2026-12-12T21:15:00+01:00'
+  number: '1.17.15',
+  built: '2026-12-12T21:21:00+01:00'
 };
 </script>
 <script>
