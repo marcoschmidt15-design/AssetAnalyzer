@@ -9,6 +9,9 @@ const USER_AGENT =
 const REQUEST_TIMEOUT_MS = 8000;
 const CNN_FEAR_GREED_URL = 'https://production.dataviz.cnn.io/index/fearandgreed/graphdata';
 const YAHOO_CHART_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/';
+// Leitzinsen: FRED (monatlicher Effektivzins der Fed) und EZB-Einlagesatz (Data Portal, täglich)
+const FED_FUNDS_CSV_URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS';
+const ECB_DEPOSIT_RATE_CSV_URL = 'https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&lastNObservations=2';
 
 // Schwellen für das Gesamtsignal
 const FEAR_SCORE_MAX = 25;
@@ -24,6 +27,41 @@ async function fetchJson(url, extraHeaders = {}) {
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
+}
+
+/** Lädt Text (CSV) mit Zeitlimit. */
+async function fetchText(url) {
+  const response = await fetch(url, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'text/csv' },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
+
+/** Liest aus einer CSV-Zeitreihe den letzten und den vorletzten gültigen Wert (Datum, Wert). */
+function parseRateSeries(csv) {
+  const lines = csv.trim().split(/\r?\n/);
+  const header = lines[0].split(',').map((h) => h.replace(/"/g, '').trim());
+  const dateIndex = header.findIndex((h) => /^(observation_date|DATE|TIME_PERIOD)$/i.test(h));
+  const exactValue = header.findIndex((h) => /^(FEDFUNDS|OBS_VALUE)$/i.test(h));
+  const valueIndex = exactValue >= 0 ? exactValue : header.findIndex((h, i) => i !== dateIndex && h !== '');
+  if (dateIndex < 0 || valueIndex < 0) throw new Error('CSV-Format unerwartet');
+  const rows = lines.slice(1)
+    .map((line) => line.split(',').map((c) => c.replace(/"/g, '').trim()))
+    .map((cells) => ({ date: cells[dateIndex], value: Number(cells[valueIndex]) }))
+    .filter((row) => row.date && Number.isFinite(row.value));
+  if (rows.length === 0) throw new Error('keine Werte');
+  const last = rows[rows.length - 1];
+  return { rate: last.value, date: last.date, previous: rows.length > 1 ? rows[rows.length - 2].value : null };
+}
+
+async function fetchFedFundsRate() {
+  return parseRateSeries(await fetchText(FED_FUNDS_CSV_URL));
+}
+
+async function fetchEcbDepositRate() {
+  return parseRateSeries(await fetchText(ECB_DEPOSIT_RATE_CSV_URL));
 }
 
 const toNumber = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -75,11 +113,13 @@ export default async function handler(req, res) {
   }
 
   // Alle Quellen parallel; ein Fehler blockiert die übrigen nicht
-  const [fearGreedOutcome, vixOutcome, us10yOutcome, sp500Outcome] = await Promise.allSettled([
+  const [fearGreedOutcome, vixOutcome, us10yOutcome, sp500Outcome, fedOutcome, ecbOutcome] = await Promise.allSettled([
     fetchFearAndGreed(),
     fetchYahooQuote('^VIX'),
     fetchYahooQuote('^TNX'),
     fetchYahooQuote('^GSPC'),
+    fetchFedFundsRate(),
+    fetchEcbDepositRate(),
   ]);
 
   const valueFrom = (outcome) => (outcome.status === 'fulfilled' ? outcome.value : null);
@@ -88,6 +128,8 @@ export default async function handler(req, res) {
     ['VIX', vixOutcome],
     ['US-Rendite', us10yOutcome],
     ['S&P 500', sp500Outcome],
+    ['Fed-Leitzins', fedOutcome],
+    ['EZB-Einlagesatz', ecbOutcome],
   ];
   const errors = sources
     .filter(([, outcome]) => outcome.status === 'rejected')
@@ -105,6 +147,8 @@ export default async function handler(req, res) {
     vix,
     us10y: valueFrom(us10yOutcome),
     sp500: valueFrom(sp500Outcome),
+    fedFunds: valueFrom(fedOutcome),
+    ecbDeposit: valueFrom(ecbOutcome),
     errors,
   });
 }
