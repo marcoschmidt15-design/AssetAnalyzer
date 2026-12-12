@@ -2251,7 +2251,7 @@ Analysiere jede einzelne Aktie und jeden ETF aus dem Dokument. Lege den Schwerpu
 1. Spalten der Tabelle: Wertpapier | Depotanteil (%) | Fundamentale Bewertung (günstig / fair / teuer) | KGV (aktuell) | Umsatzwachstum | Gewinnwachstum | Analysteneinschätzung | Einstufung.
 2. Vergib für jeden Wert eine klare Einstufung aus genau diesen vier Stufen: Strong Buy, Buy, Hold, Sell.
 3. Stütze die Einstufung zuerst auf die verifizierten Fundamentaldaten: KGV (aktuell und erwartet), PEG-Ratio, KBV, Umsatz- und Gewinnwachstum, Margen, Eigenkapitalrendite, Verschuldung, Free Cashflow und Umsatz-/EBIT-Verlauf der letzten drei Jahre.
-4. Schreibe pro Position einen ausführlichen Kommentar (4 bis 6 Sätze) unter der Tabelle. Sortiere die Kommentare nach dem Volumen im Depot, beginnend mit dem größten Depotanteil (%) absteigend. Gehe dabei ausdrücklich ein auf:
+4. Schreibe pro Position einen ausführlichen Kommentar (4 bis 6 Sätze) unter der Tabelle. Sortiere die ausführlichen Kommentare alphabetisch nach Unternehmensname (A bis Z). Gehe dabei ausdrücklich ein auf:
    a) Umsatzwachstum: Entwicklung der letzten drei Jahre und Trend der Umsatzschätzung fürs Folgejahr,
    b) Gewinnwachstum und Ertragskraft: Margen und EBIT-Entwicklung,
    c) Zukunftsaussichten: Welche Faktoren Wachstum stützen oder bremsen könnten,
@@ -2280,10 +2280,10 @@ Leite aus der gesamten Depot-Analyse die exakt 3 wichtigsten und konkretesten n�
 - Priorisiere nach größtem Hebel für Rendite, Risikoreduktion oder Diversifikation.
 - Formuliere jeden Punkt als klaren Aktionsschritt mit: (1) Konkrete Maßnahme, (2) Begründung anhand der Depotdaten, (3) Erwarteter Effekt auf das Portfolio.
 
-Ergänze danach drei Top-3-Listen, jeweils unter einer eigenen Überschrift der Ebene 2 ("## Top 3 Käufe", "## Top 3 Verkäufe", "## Top 3 Portfolio abrunden") als Tabelle mit den Spalten Rang | Position | Begründung anhand der Depotdaten:
-1. TOP 3 NACHKAUFEN: Die 3 Positionen aus dem Depot, die jetzt nachgekauft werden sollten.
-2. TOP 3 VERKAUFEN: Die 3 Positionen aus dem Depot, die verkauft oder reduziert werden sollten.
-3. TOP 3 PORTFOLIO ABRUNDEN: Die 3 Positionen (Aktien oder ETFs, auch solche, die noch nicht im Depot sind), die das Portfolio hinsichtlich Asset Allocation abrunden und zugleich gute Kaufchancen bieten. Nenne dazu, welche Lücke in der Allokation sie schließen.`,
+Ergänze danach drei Top-3-Listen, jeweils unter einer eigenen Überschrift der Ebene 2 ("## Top 3 Käufe", "## Top 3 Verkäufe", "## Top 3 Portfolio abrunden"). Jede Liste ist eine Tabelle mit den Spalten Rang | Position | Begründung anhand der Depotdaten:
+1. TOP 3 NACHKAUFEN: Die 3 Positionen, die bereits im Depot liegen und jetzt nachgekauft werden sollten. Nenne nur Werte aus dem Dokument.
+2. TOP 3 VERKAUFEN: Die 3 Positionen, die bereits im Depot liegen und verkauft oder reduziert werden sollten. Nenne nur Werte aus dem Dokument.
+3. TOP 3 PORTFOLIO ABRUNDEN: Die 3 Positionen, die aktuell NICHT im Depot liegen. Prüfe jede Position anhand der Depotdaten ausdrücklich auf ihre Abwesenheit: Eine Position, die im Dokument oder in den Fundamentaldaten vorkommt, darf in dieser Liste nicht stehen. Die Positionen sollen die Asset Allocation abrunden (zum Beispiel fehlende Regionen, Sektoren oder Anlageklassen) und zugleich gute Kaufchancen bieten. Nenne in der Begründung die konkrete Lücke in der Allokation, die sie schließen.`,
 
     modul_5: `[MODUL: SZENARIO- & RISIKOANALYSE]
 Analysiere, welche Risiken und Chancen das Portfolio bei wirtschaftlichen und politischen Ereignissen hat. Betrachte mindestens diese Szenarien: KI-Crash bzw. Platzen der KI-Blase, Zinssteigerung, Ölkrise, Wahlsieg der Demokraten in den USA, Ende des Ukraine-Kriegs. Ergänze weitere Szenarien, wenn sie für dieses Depot besonders relevant sind.
@@ -2306,8 +2306,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.6',
-  built: '2026-12-12T11:15:00+01:00'
+  number: '1.17.8',
+  built: '2026-12-12T12:12:00+01:00'
 };
 </script>
 <script>
