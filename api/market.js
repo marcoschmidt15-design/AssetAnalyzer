@@ -56,8 +56,29 @@ function parseRateSeries(csv) {
   return { rate: last.value, date: last.date, previous: rows.length > 1 ? rows[rows.length - 2].value : null };
 }
 
+const FRED_API_KEY = process.env.FRED_API_KEY;
+
+/** Tagesgeldsatz der Fed (DFF): zuerst über die FRED-API (benötigt FRED_API_KEY), sonst über das CSV. */
 async function fetchFedFundsRate() {
-  return parseRateSeries(await fetchText(FED_FUNDS_CSV_URL));
+  if (FRED_API_KEY) {
+    const url = `https://api.stlouisfed.org/fred/series/observations?series_id=DFF&api_key=${encodeURIComponent(FRED_API_KEY)}&file_type=json&sort_order=desc&limit=10`;
+    const response = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`FRED-API HTTP ${response.status}`);
+    const json = await response.json();
+    const rows = (json.observations || [])
+      .filter((o) => o.value !== '.' && Number.isFinite(Number(o.value)))
+      .map((o) => ({ date: o.date, value: Number(o.value) }));
+    if (rows.length === 0) throw new Error('keine Werte');
+    return { rate: rows[0].value, date: rows[0].date, previous: rows.length > 1 ? rows[1].value : null };
+  }
+  try {
+    return parseRateSeries(await fetchText(FED_FUNDS_CSV_URL));
+  } catch (err) {
+    throw new Error(`CSV ${err.message} (FRED_API_KEY fehlt oder ist ungültig)`);
+  }
 }
 
 async function fetchEcbDepositRate() {
