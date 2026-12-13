@@ -316,7 +316,7 @@ dialog:modal { overflow: hidden; }
 
 /* Eingangsanimation: icon512.png 2 Sekunden, danach Fade zur App */
 .intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0D1528; transition: opacity .8s ease; }
-.intro img { width: 120px; max-width: 60vw; height: auto; opacity: 0; transform: translateY(-7vh); transition: opacity .6s ease; }
+.intro img { width: 120px; max-width: 60vw; height: auto; opacity: 0; transform: translateY(-7vh); transition: opacity 1.4s ease; }
 .intro img.is-visible { opacity: 1; }
 .intro.has-background { background-size: cover; background-position: center; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
@@ -2366,8 +2366,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.16',
-  built: '2026-12-13T19:44:00+01:00'
+  number: '1.17.17',
+  built: '2026-12-13T19:48:00+01:00'
 };
 </script>
 <script>
@@ -2375,14 +2375,20 @@ const APP_VERSION = {
 (function () {
   var intro = document.getElementById('intro');
   if (!intro) return;
+  // Nur auf Hochformat-Telefonen; sonst sofort die App zeigen
+  if (!window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches) {
+    intro.remove();
+    return;
+  }
   var logo = intro.querySelector('img');
   function leave() {
     intro.classList.add('is-leaving');
     setTimeout(function () { intro.remove(); }, 900);
   }
   function showLogo() {
-    if (logo) logo.classList.add('is-visible');
-    setTimeout(leave, 600 + 2000);
+    // Logo erst nach kurzer Pause einblenden (1,4 s), danach 2 s halten
+    setTimeout(function () { if (logo) logo.classList.add('is-visible'); }, 900);
+    setTimeout(leave, 900 + 1400 + 2000);
   }
   var background = new Image();
   background.onload = function () {
