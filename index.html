@@ -315,10 +315,11 @@ dialog:modal { overflow: hidden; }
 .btn-primary.is-completed:disabled { background: #CBD5E1; color: #64748B; cursor: not-allowed; }
 
 /* Eingangsanimation: icon512.png 2 Sekunden, danach Fade zur App */
-.intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0D1528; transition: opacity .8s ease; }
-.intro img { width: 120px; max-width: 60vw; height: auto; opacity: 0; transform: translateY(-7vh); transition: opacity 1.4s ease; }
+.intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0D1528; transition: opacity .7s ease; }
+.intro-photo { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity .8s ease; }
+.intro-photo.is-visible { opacity: 1; }
+.intro img { position: relative; width: 120px; max-width: 60vw; height: auto; opacity: 0; transform: translateY(-7vh); transition: opacity .9s ease; }
 .intro img.is-visible { opacity: 1; }
-.intro.has-background { background-size: cover; background-position: center; }
 .intro.is-leaving { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .intro, .intro img { transition: none; } }
 
@@ -463,7 +464,7 @@ body.scroll-locked { overflow: hidden; }
 </style>
 </head>
 <body>
-<div class="intro" id="intro" aria-hidden="true"><img src="logo.png" alt="" onerror="this.style.display='none'"></div>
+<div class="intro" id="intro" aria-hidden="true"><div class="intro-photo" id="introPhoto"></div><img src="logo.png" alt="" onerror="this.style.display='none'"></div>
 
 <!-- ===== Kopfzeile ===== -->
 <header class="nav">
@@ -2366,12 +2367,12 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.17',
-  built: '2026-12-13T19:48:00+01:00'
+  number: '1.17.18',
+  built: '2026-12-13T19:54:00+01:00'
 };
 </script>
 <script>
-// Eingangsanimation: background.JPG zuerst laden, dann das Logo einblenden, 2 Sekunden halten, dann in die App überblenden
+// Eingangsanimation: einfarbiger Start, sobald background.JPG geladen ist blendet es sofort darüber, danach das Logo
 (function () {
   var intro = document.getElementById('intro');
   if (!intro) return;
@@ -2380,20 +2381,21 @@ const APP_VERSION = {
     intro.remove();
     return;
   }
+  var photo = document.getElementById('introPhoto');
   var logo = intro.querySelector('img');
   function leave() {
     intro.classList.add('is-leaving');
-    setTimeout(function () { intro.remove(); }, 900);
+    setTimeout(function () { intro.remove(); }, 700);
   }
   function showLogo() {
-    // Logo erst nach kurzer Pause einblenden (1,4 s), danach 2 s halten
-    setTimeout(function () { if (logo) logo.classList.add('is-visible'); }, 900);
-    setTimeout(leave, 900 + 1400 + 2000);
+    // Logo nach 0,4 s einblenden (0,9 s), 1,2 s halten, dann in die App überblenden
+    setTimeout(function () { if (logo) logo.classList.add('is-visible'); }, 400);
+    setTimeout(leave, 400 + 900 + 1200);
   }
   var background = new Image();
   background.onload = function () {
-    intro.style.backgroundImage = 'url("background.JPG")';
-    intro.classList.add('has-background');
+    photo.style.backgroundImage = 'url("background.JPG")';
+    photo.classList.add('is-visible');
     showLogo();
   };
   background.onerror = showLogo;
