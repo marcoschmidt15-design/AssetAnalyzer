@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -1285,13 +1284,14 @@ body.scroll-locked { overflow: hidden; }
       if (on) {
         dom.analyzeButton.innerHTML = '<span class="spinner"></span><span id="btnStatus"></span>';
         setStatusText(opts.text || 'Datei wird vorbereitet …');
+        // Fortschritt läuft im Button; das Analyse-Fenster bleibt davon unberührt
+        const steps = ['Datei wird vorbereitet …', 'Dokument wird gelesen …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
+        let i = 0;
+        statusTimer = setInterval(() => { i = Math.min(i + 1, steps.length - 1); setStatusText(steps[i]); }, STATUS_STEP_INTERVAL_MS);
         if (overlay) {
           dom.loadingState.classList.remove('hidden');
           dom.emptyState.classList.add('hidden'); dom.analysisOutput.classList.add('hidden'); dom.resultActionButtons.classList.add('hidden');
           scrollResultIntoView();
-          const steps = ['Datei wird vorbereitet …', 'Dokument wird gelesen …', 'Positionen werden ausgewertet …', 'Analyse wird formuliert …'];
-          let i = 0;
-          statusTimer = setInterval(() => { i = Math.min(i + 1, steps.length - 1); setStatusText(steps[i]); }, STATUS_STEP_INTERVAL_MS);
         }
       } else {
         dom.loadingState.classList.add('hidden');
@@ -2365,7 +2365,7 @@ body.scroll-locked { overflow: hidden; }
       }
 
       // Gemini-Analyse, ggf. mit den geladenen Fundamentaldaten als verifiziertem Kontext
-      setAnalysisBusy(true, { text: 'Depotdaten werden vorbereitet …' });
+      setAnalysisBusy(true, { text: 'Depotdaten werden vorbereitet …', overlay: false });
       try {
         const depot = await fetchDepotData();
         renderDepotTable();
@@ -2573,8 +2573,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.9',
-  built: '2026-12-20T05:43:00+01:00'
+  number: '1.18.10',
+  built: '2026-12-20T05:50:00+01:00'
 };
 </script>
 <script>
