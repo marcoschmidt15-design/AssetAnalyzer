@@ -2031,7 +2031,7 @@ body.scroll-locked { overflow: hidden; }
         const parts = splitIntoChunks(list, DETAILS_CHUNK_SIZE);
         for (let i = 0; i < parts.length; i++) {
           if (rateLimited) { parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: 'Yahoo-Rate-Limit' })); continue; }
-          statusFn('Lade Daten für ' + list.length + ' Werte …');
+          statusFn('Lade ' + label + '-Daten für ' + list.length + ' Werte …');
           try {
             const data = await postToFundamentalsApi({ mode: 'details', items: parts[i].map(({ isin, symbol, name, quoteType }) => ({ isin, symbol, name, quoteType })) });
             fetchedAt = data.fetchedAt || fetchedAt;
@@ -2573,8 +2573,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.11',
-  built: '2026-12-20T06:00:00+01:00'
+  number: '1.18.12',
+  built: '2026-12-20T06:03:00+01:00'
 };
 </script>
 <script>
