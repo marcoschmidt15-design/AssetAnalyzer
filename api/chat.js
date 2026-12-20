@@ -1,7 +1,8 @@
+
 // Vercel Serverless Function (ES Module): Rückfragen zu einer bestehenden Analyse (Gemini).
 // Benötigt in package.json: { "type": "module" } und die Umgebungsvariable GEMINI_API_KEY.
 
-const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-helium'];
+const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-helium'];
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const MAX_MESSAGES = 30;
 const MAX_TEXT_LENGTH = 2000;
