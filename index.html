@@ -109,6 +109,11 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog:fullscreen, .fundamentals-dialog.is-fullscreen { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
 .fundamentals-dialog.is-fullscreen { position: fixed; inset: 0; }
 .fundamentals-dialog:fullscreen .fundamentals-dialog-inner, .fundamentals-dialog.is-fullscreen .fundamentals-dialog-inner { max-height: 100vh; height: 100%; }
+/* Depot-Tabelle */
+.depot-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.depot-table th, .depot-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.depot-table th.num, .depot-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.depot-table thead th { position: sticky; top: 0; background: #F8FAFC; font-weight: 600; }
 /* Balkendiagramme mittig in der Zelle */
 .fundamentals-table td.spark-cell { text-align: center; }
 .fundamentals-table td.spark-cell svg { display: block; margin: 0 auto; }
@@ -493,8 +498,9 @@ body.scroll-locked { overflow: hidden; }
       <div class="file-list hidden" id="fileList"></div>
       <button class="btn-secondary add-file-button hidden" id="addFileButton" type="button"><span class="add-file-plus">+</span> Datei hinzufügen</button>
       <div class="error hidden" id="errorMessage" role="alert"></div>
-    <button class="btn-secondary fundamentals-button" id="fundamentalsButton" type="button" disabled>🔍 Fundamentaldaten laden</button>
-      <button class="btn-secondary fundamentals-btn marktstatus-btn" id="marktstatusButton" type="button">🔍 Marktstatus laden</button>
+    <button class="btn-secondary fundamentals-button" id="depotButton" type="button" disabled>Depotdaten</button>
+    <button class="btn-secondary fundamentals-button" id="fundamentalsButton" type="button" disabled>Fundamentaldaten</button>
+      <button class="btn-secondary fundamentals-btn marktstatus-btn" id="marktstatusButton" type="button">Marktdaten</button>
     </section>
     <section class="card card-body">
       <h2 class="card-title">Analyse-Module</h2>
@@ -512,6 +518,7 @@ body.scroll-locked { overflow: hidden; }
           <option value="gemini-4-neon">4 Neon (groß)</option>
           <option value="gemini-4-hydrogen">4 Hydrogen (mittel)</option>
           <option value="gemini-3.8-flash" selected>3.8 Flash (klein)</option>
+          <option value="gemini-helium">Helium (sehr klein)</option>
         </select>
       </section>
       <section class="card card-body sm">
@@ -583,6 +590,18 @@ body.scroll-locked { overflow: hidden; }
       <svg class="qr-code" role="img" aria-label="QR-Code für analyzer.marco-schmidt.com" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 198" preserveAspectRatio="xMidYMid meet"><path transform="scale(6)" class="qrline" stroke="#0f172a" d="M2 2.5h7m4 0h2m1 0h1m2 0h4m1 0h7m-29 1h1m5 0h1m2 0h2m1 0h1m3 0h3m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m1 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h3m4 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m10 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h5m2 0h1m1 0h1m1 0h1m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h4m1 0h5m-20 1h1m2 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h1m1 0h1m-22 1h1m2 0h1m1 0h4m2 0h1m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m-29 1h1m1 0h5m1 0h1m4 0h2m1 0h5m1 0h1m1 0h4m-28 1h1m1 0h1m1 0h1m3 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h2m1 0h2m-27 1h2m1 0h1m1 0h3m5 0h4m3 0h2m2 0h1m1 0h2m-29 1h1m1 0h4m1 0h1m1 0h1m3 0h2m4 0h2m-20 1h1m1 0h1m2 0h1m5 0h3m2 0h2m1 0h1m3 0h5m-29 1h1m2 0h1m1 0h1m3 0h3m4 0h2m1 0h1m1 0h3m1 0h1m1 0h1m-28 1h2m1 0h6m3 0h2m1 0h1m1 0h1m1 0h3m5 0h1m-27 1h2m1 0h2m1 0h2m1 0h1m2 0h2m1 0h2m3 0h3m1 0h1m2 0h1m-29 1h1m1 0h1m2 0h3m1 0h1m1 0h1m2 0h1m6 0h2m4 0h2m-25 1h2m5 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m-29 1h1m1 0h1m3 0h1m2 0h1m1 0h1m4 0h1m2 0h6m1 0h1m-19 1h2m4 0h1m1 0h1m2 0h2m3 0h1m1 0h3m-29 1h7m4 0h1m6 0h1m1 0h1m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h5m1 0h1m1 0h1m1 0h1m1 0h1m3 0h5m-29 1h1m1 0h3m1 0h1m2 0h1m5 0h3m2 0h5m3 0h1m-29 1h1m1 0h3m1 0h1m1 0h4m1 0h1m2 0h2m2 0h1m1 0h6m-28 1h1m1 0h3m1 0h1m2 0h2m1 0h2m2 0h2m1 0h3m2 0h3m1 0h1m-29 1h1m5 0h1m3 0h4m1 0h3m1 0h3m5 0h1m-28 1h7m1 0h1m2 0h4m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1"/></svg>
       <a class="share-url" href="https://analyzer.marco-schmidt.com" target="_blank" rel="noopener">analyzer.marco-schmidt.com</a>
     </div>
+  </div>
+</dialog>
+<dialog class="fundamentals-dialog depot-dialog" id="depotDialog" aria-labelledby="depotTitle">
+  <div class="fundamentals-dialog-head">
+    <div><h2 id="depotTitle">Depotdaten</h2><div class="fundamentals-sub" id="depotSub">Aus dem Dokument extrahiert</div></div>
+    <button class="btn-secondary icon-button" id="depotCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="fundamentals-scroll">
+    <table class="depot-table">
+      <thead><tr><th>Unternehmen</th><th>ISIN</th><th class="num">Stück</th><th class="num">Kurs pro Stück</th><th class="num">Kurswert</th></tr></thead>
+      <tbody id="depotTableBody"></tbody>
+    </table>
   </div>
 </dialog>
 <dialog class="fundamentals-dialog" id="fundamentalsDialog" aria-labelledby="fundamentalsTitle">
@@ -1130,7 +1149,7 @@ body.scroll-locked { overflow: hidden; }
     function clearError() { dom.errorMessage.classList.add('hidden'); }
     /** Fingerabdruck dessen, was eine Analyse bestimmt: Datei, Modell, System-Prompt (Module, Zusatzanweisungen, Datenschutz) und Fundamentaldaten. */
     function createAnalysisSignature() {
-      return JSON.stringify([buildFilesKey(uploadedFiles), dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null, marketStatusData ? marketStatusData.fetchedAt : null]);
+      return JSON.stringify([buildFilesKey(uploadedFiles), dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null, marketStatusData ? marketStatusData.fetchedAt : null, depotData ? depotData.key : null]);
     }
     /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand; der Analyse-Button ist nach einer Analyse grau, bis sich die Auswahl ändert. */
     function updateAnalyzeControls() {
@@ -1170,6 +1189,8 @@ body.scroll-locked { overflow: hidden; }
       completedAnalysisSignature = null;
       renderFileList();
       updateAnalyzeControls();
+      refreshDepotButton();
+      loadDepotData();
       const needsLoad = added.some(isLoadableFile);
       const fundamentalsLoad = needsLoad ? startFundamentalsLoad() : Promise.resolve();
       fundamentalsLoad.then(loadMarketStatus);
@@ -1222,6 +1243,8 @@ body.scroll-locked { overflow: hidden; }
       if (fundamentals) pruneFundamentalsForRemovedFile(buildFileKey(removedFile));
       renderFundamentals();
       updateAnalyzeControls();
+      refreshDepotButton();
+      if (uploadedFiles.length) loadDepotData();
       const hasPending = uploadedFiles.some((f) => isLoadableFile(f) && !(fundamentals && fundamentals.fileKeys.includes(buildFileKey(f))));
       if (hasPending) startFundamentalsLoad();
     }
@@ -1406,11 +1429,14 @@ body.scroll-locked { overflow: hidden; }
 
     /** Speicher für die zuletzt geladenen Marktdaten (nur im Arbeitsspeicher, wie die Fundamentaldaten). */
     let marketStatusData = null;
+    /** Depotdaten aus dem Dokument (Tabelle), nur im Arbeitsspeicher; key = Dateien, für die sie gelten. */
+    let depotData = null;
+    let isDepotBusy = false;
     /** Setzt Beschriftung und Farbe des Marktstatus-Buttons je nach Ladezustand. */
     function refreshMarketStatusButton() {
       const button = byId('marktstatusButton');
       button.classList.toggle('ready', Boolean(marketStatusData));
-      button.textContent = marketStatusData ? '📊 Marktstatus anzeigen' : '🔍 Marktstatus laden';
+      button.textContent = 'Marktdaten';
     }
     /** Öffnet das Marktstatus-Fenster, wenn Daten vorliegen, sonst lädt es die Daten. */
     function onMarketStatusButtonClick() {
@@ -1730,7 +1756,7 @@ body.scroll-locked { overflow: hidden; }
       if (isFundamentalsBusy) return;
       const ready = Boolean(fundamentals);
       dom.fundamentalsButton.classList.toggle('ready', ready);
-      dom.fundamentalsButton.textContent = ready ? '📊 Fundamentaldaten anzeigen' : '🔍 Fundamentaldaten laden';
+      dom.fundamentalsButton.textContent = 'Fundamentaldaten';
     }
     /** Baut die zwei Kopfzeilen: Kategorien (farbig, über mehrere Spalten) und sortierbare Spaltenköpfe. */
     function renderFundamentalsHeader() {
@@ -2035,6 +2061,82 @@ body.scroll-locked { overflow: hidden; }
       const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
       if (limited) showError(limited + ' Werte konnten wegen des Yahoo-Rate-Limits nicht geladen werden. Bitte versuche es später erneut.');
     }
+    /** Setzt Farbe und Sperre des Depot-Buttons; Daten gelten nur für die aktuell hochgeladenen Dateien. */
+    function refreshDepotButton() {
+      const button = byId('depotButton');
+      const current = Boolean(depotData && depotData.key === buildFilesKey(uploadedFiles));
+      button.classList.toggle('ready', current);
+      button.disabled = isDepotBusy || !uploadedFiles.length;
+      if (!isDepotBusy) button.textContent = 'Depotdaten';
+    }
+    function setDepotBusy(on) {
+      isDepotBusy = on;
+      if (on) byId('depotButton').innerHTML = '<span class="spinner"></span><span>Lese Depot …</span>';
+      refreshDepotButton();
+    }
+    /** Liest die Depotpositionen aus allen Dateien (ein Gemini-Aufruf); das Ergebnis wird zwischengespeichert. */
+    async function fetchDepotData() {
+      const key = buildFilesKey(uploadedFiles);
+      if (depotData && depotData.key === key) return depotData;
+      const files = await Promise.all(uploadedFiles.map(async (f) => ({ fileBase64: await readFileAsBase64(f), mimeType: f.type })));
+      const res = await fetch('/api/holdings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Die Depotdaten konnten nicht gelesen werden.');
+      if (buildFilesKey(uploadedFiles) !== key) throw new Error('Die Dateien haben sich geändert. Bitte erneut versuchen.');
+      depotData = { key, holdings: data.holdings || [], currency: data.currency || null, fetchedAt: data.fetchedAt };
+      return depotData;
+    }
+    /** Startet das Lesen der Depotdaten (nach Upload oder Klick); Fehler erscheinen unter dem Upload-Fenster. */
+    async function loadDepotData() {
+      if (!uploadedFiles.length) return;
+      setDepotBusy(true);
+      try {
+        await fetchDepotData();
+      } catch (err) {
+        showError(err.message || 'Die Depotdaten konnten nicht gelesen werden.');
+      } finally {
+        setDepotBusy(false);
+        renderDepotTable();
+      }
+    }
+    /** Füllt die Depot-Tabelle mit den gelesenen Positionen. */
+    function renderDepotTable() {
+      const body = byId('depotTableBody');
+      body.textContent = '';
+      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return;
+      const suffix = depotData.currency ? ' ' + depotData.currency : '';
+      depotData.holdings.forEach((h) => {
+        const row = document.createElement('tr');
+        const cells = [
+          [h.name, ''],
+          [h.isin || 'k. A.', ''],
+          [h.quantity === null ? 'k. A.' : formatNumber(h.quantity, Number.isInteger(h.quantity) ? 0 : 4), 'num'],
+          [h.pricePerUnit === null ? 'k. A.' : formatNumber(h.pricePerUnit, 2) + suffix, 'num'],
+          [h.value === null ? 'k. A.' : formatNumber(h.value, 2) + suffix, 'num'],
+        ];
+        cells.forEach(([text, cls]) => {
+          const td = document.createElement('td');
+          td.textContent = text;
+          if (cls) td.className = cls;
+          row.appendChild(td);
+        });
+        body.appendChild(row);
+      });
+      byId('depotSub').textContent = depotData.holdings.length + ' Positionen' + (depotData.currency ? ' · Währung ' + depotData.currency : '');
+    }
+    /** Öffnet die Depot-Tabelle, wenn die Daten vorliegen, sonst liest sie das Dokument. */
+    function onDepotButtonClick() {
+      if (depotData && depotData.key === buildFilesKey(uploadedFiles)) {
+        renderDepotTable();
+        byId('depotDialog').showModal();
+      } else {
+        loadDepotData();
+      }
+    }
     function setFundamentalsButtonBusy(on, text) {
       isFundamentalsBusy = on;
       isBusy = on;
@@ -2174,14 +2276,15 @@ body.scroll-locked { overflow: hidden; }
       }
 
       // Gemini-Analyse, ggf. mit den geladenen Fundamentaldaten als verifiziertem Kontext
-      setAnalysisBusy(true, { text: 'Datei wird vorbereitet …' });
+      setAnalysisBusy(true, { text: 'Depotdaten werden vorbereitet …' });
       try {
-        const files = await Promise.all(uploadedFiles.map(async (f) => ({ fileBase64: await readFileAsBase64(f), mimeType: f.type })));
+        const depot = await fetchDepotData();
+        renderDepotTable();
         const res = await fetch('/api/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            files, systemPrompt, model: dom.model.value,
+            holdings: depot.holdings, currency: depot.currency, systemPrompt, model: dom.model.value,
             fundamentalsData: fundamentals ? { fetchedAt: fundamentals.fetchedAt, data: fundamentals.data } : undefined,
             marketStatus: marketStatusData || undefined
           })
@@ -2250,6 +2353,9 @@ body.scroll-locked { overflow: hidden; }
         dialog.classList.add('is-fullscreen');
       }
     });
+    byId('depotButton').addEventListener('click', onDepotButtonClick);
+    byId('depotCloseButton').addEventListener('click', () => byId('depotDialog').close());
+    byId('depotDialog').addEventListener('click', (event) => { if (event.target === byId('depotDialog')) byId('depotDialog').close(); });
     byId('shareButton').addEventListener('click', () => byId('shareDialog').showModal());
     byId('shareCloseButton').addEventListener('click', () => byId('shareDialog').close());
     byId('shareDialog').addEventListener('click', (event) => { if (event.target === byId('shareDialog')) byId('shareDialog').close(); });
@@ -2367,8 +2473,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.17.18',
-  built: '2026-12-13T19:54:00+01:00'
+  number: '1.18.0',
+  built: '2026-12-20T04:41:00+01:00'
 };
 </script>
 <script>
