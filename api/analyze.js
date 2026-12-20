@@ -3,7 +3,7 @@
 // Aufbau: Konstanten -> Aufbereitung der Fundamentaldaten für den Prompt -> HTTP-Handler (Validierung, Gemini-Aufruf).
 // Hinweis: Lege im Projekt-Root eine package.json mit { "type": "module" } an.
 
-const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-helium'];
+const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-helium'];
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 // Vercel erlaubt ca. 4,5 MB Request-Body; Base64 ist ~33 % größer als die Originaldatei.
