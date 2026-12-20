@@ -555,7 +555,7 @@ body.scroll-locked { overflow: hidden; }
     <div class="empty" id="emptyState">
       <div>
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-        <p><strong>Noch keine Analyse</strong>Lade links einen Depotauszug als PDF oder Screenshot hoch, um zu starten.</p>
+        <p><strong>Noch keine Analyse</strong></p>
       </div>
     </div>
     <div class="loading-state hidden" id="loadingState">
@@ -1166,7 +1166,8 @@ body.scroll-locked { overflow: hidden; }
       dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFiles.length && anyModule);
       dom.analyzeButton.classList.toggle('is-completed', isAnalysisCompleted && !isBusy);
       dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Ändere Module, Modell oder Anweisungen, um erneut zu analysieren.' : '';
-      dom.fundamentalsButton.disabled = isBusy || (!uploadedFiles.length && !fundamentals);
+      // Nur ohne Datei gesperrt; das laufende Laden blockiert der Klick-Handler selbst
+      dom.fundamentalsButton.disabled = !uploadedFiles.length;
       if (!isBusy) dom.analyzeButton.textContent = 'Depot analysieren';
     }
     /** Prüft eine hochgeladene Datei, übernimmt sie und startet bei PDFs automatisch den Fundamentaldaten-Abruf. */
@@ -2573,8 +2574,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.12',
-  built: '2026-12-20T06:03:00+01:00'
+  number: '1.18.14',
+  built: '2026-12-20T06:08:00+01:00'
 };
 </script>
 <script>
