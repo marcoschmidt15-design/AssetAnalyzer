@@ -114,6 +114,7 @@ button { font-family: inherit; cursor: pointer; }
 .depot-table th, .depot-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 .depot-table th.num, .depot-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .depot-table thead th { position: sticky; top: 0; background: #F8FAFC; font-weight: 600; }
+.depot-table tfoot th, .depot-table tfoot td { position: sticky; bottom: 0; background: #F8FAFC; font-weight: 700; border-top: 2px solid var(--border); border-bottom: 0; }
 /* Balkendiagramme mittig in der Zelle */
 .fundamentals-table td.spark-cell { text-align: center; }
 .fundamentals-table td.spark-cell svg { display: block; margin: 0 auto; }
@@ -593,6 +594,7 @@ body.scroll-locked { overflow: hidden; }
   </div>
 </dialog>
 <dialog class="fundamentals-dialog depot-dialog" id="depotDialog" aria-labelledby="depotTitle">
+  <div class="fundamentals-dialog-inner">
   <div class="fundamentals-dialog-head">
     <div><h2 id="depotTitle">Depotdaten</h2><div class="fundamentals-sub" id="depotSub">Aus dem Dokument extrahiert</div></div>
     <button class="btn-secondary icon-button" id="depotCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -601,7 +603,9 @@ body.scroll-locked { overflow: hidden; }
     <table class="depot-table">
       <thead><tr><th>Unternehmen</th><th>ISIN</th><th class="num">Stück</th><th class="num">Kurs pro Stück</th><th class="num">Kurswert</th></tr></thead>
       <tbody id="depotTableBody"></tbody>
+      <tfoot id="depotTableFoot"></tfoot>
     </table>
+  </div>
   </div>
 </dialog>
 <dialog class="fundamentals-dialog" id="fundamentalsDialog" aria-labelledby="fundamentalsTitle">
@@ -2107,6 +2111,7 @@ body.scroll-locked { overflow: hidden; }
     function renderDepotTable() {
       const body = byId('depotTableBody');
       body.textContent = '';
+      byId('depotTableFoot').textContent = '';
       if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return;
       const suffix = depotData.currency ? ' ' + depotData.currency : '';
       depotData.holdings.forEach((h) => {
@@ -2126,6 +2131,19 @@ body.scroll-locked { overflow: hidden; }
         });
         body.appendChild(row);
       });
+      // Summe der Kurswerte; Positionen ohne Kurswert werden ausgelassen und genannt
+      const values = depotData.holdings.map((h) => h.value).filter((v) => v !== null);
+      const total = values.reduce((sum, v) => sum + v, 0);
+      const missing = depotData.holdings.length - values.length;
+      const footRow = document.createElement('tr');
+      const label = document.createElement('th');
+      label.colSpan = 4;
+      label.textContent = 'Summe' + (missing ? ' (ohne ' + missing + ' ' + (missing === 1 ? 'Position' : 'Positionen') + ' ohne Kurswert)' : '');
+      const sum = document.createElement('td');
+      sum.className = 'num';
+      sum.textContent = formatNumber(total, 2) + suffix;
+      footRow.append(label, sum);
+      byId('depotTableFoot').appendChild(footRow);
       byId('depotSub').textContent = depotData.holdings.length + ' Positionen' + (depotData.currency ? ' · Währung ' + depotData.currency : '');
     }
     /** Öffnet die Depot-Tabelle, wenn die Daten vorliegen, sonst liest sie das Dokument. */
@@ -2473,8 +2491,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.0',
-  built: '2026-12-20T04:41:00+01:00'
+  number: '1.18.1',
+  built: '2026-12-20T04:51:00+01:00'
 };
 </script>
 <script>
