@@ -1985,7 +1985,7 @@ body.scroll-locked { overflow: hidden; }
       statusFn('Lese ISINs aus PDF …');
       for (let i = 0; i < pendingFiles.length; i++) {
         const file = pendingFiles[i];
-        const label = pendingFiles.length > 1 ? ' (Datei ' + (i + 1) + '/' + pendingFiles.length + ')' : '';
+        const label = '';
         try {
           const found = await extractIsinsFromPdf(file, (text) => statusFn(text + label));
           isinsByFile[buildFileKey(file)] = found;
@@ -2031,7 +2031,7 @@ body.scroll-locked { overflow: hidden; }
         const parts = splitIntoChunks(list, DETAILS_CHUNK_SIZE);
         for (let i = 0; i < parts.length; i++) {
           if (rateLimited) { parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: 'Yahoo-Rate-Limit' })); continue; }
-          statusFn('Lade ' + label + '-Daten für ' + list.length + ' Werte' + (parts.length > 1 ? ' (Teil ' + (i + 1) + '/' + parts.length + ')' : '') + ' …');
+          statusFn('Lade Daten für ' + list.length + ' Werte …');
           try {
             const data = await postToFundamentalsApi({ mode: 'details', items: parts[i].map(({ isin, symbol, name, quoteType }) => ({ isin, symbol, name, quoteType })) });
             fetchedAt = data.fetchedAt || fetchedAt;
@@ -2573,8 +2573,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.10',
-  built: '2026-12-20T05:50:00+01:00'
+  number: '1.18.11',
+  built: '2026-12-20T06:00:00+01:00'
 };
 </script>
 <script>
