@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -2125,6 +2126,7 @@ body.scroll-locked { overflow: hidden; }
       if (!res.ok) throw new Error(data.error || 'Die Depotdaten konnten nicht gelesen werden.');
       if (buildFilesKey(uploadedFiles) !== key) throw new Error('Die Dateien haben sich geändert. Bitte erneut versuchen.');
       depotData = { key, holdings: data.holdings || [], currency: data.currency || null, fetchedAt: data.fetchedAt };
+      refreshDepotButton();
       return depotData;
     }
     /** Startet das Lesen der Depotdaten (nach Upload oder Klick); Fehler erscheinen unter dem Upload-Fenster. */
@@ -2571,8 +2573,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.8',
-  built: '2026-12-20T05:37:00+01:00'
+  number: '1.18.9',
+  built: '2026-12-20T05:43:00+01:00'
 };
 </script>
 <script>
