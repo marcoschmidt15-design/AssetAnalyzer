@@ -110,14 +110,16 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog.is-fullscreen { position: fixed; inset: 0; }
 .fundamentals-dialog:fullscreen .fundamentals-dialog-inner, .fundamentals-dialog.is-fullscreen .fundamentals-dialog-inner { max-height: 100vh; height: 100%; }
 /* Rückfragen zur Analyse */
-.chat-dialog { width: min(640px, 94vw); }
-.chat-messages { flex: 1 1 auto; min-height: 260px; max-height: 60vh; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.chat-dialog { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
+.chat-dialog .fundamentals-dialog-inner { height: 100%; max-height: 100vh; }
+.chat-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
 .chat-bubble { max-width: 88%; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-bubble.user { align-self: flex-end; background: #DBEAFE; color: #0F172A; }
 .chat-bubble.model { align-self: flex-start; background: #F1F5F9; color: #0F172A; white-space: normal; }
 .chat-bubble.error { align-self: flex-start; background: #FEF2F2; color: #991B1B; }
 .chat-bubble.model p { margin: 0 0 6px; }
-.chat-form { display: flex; gap: 8px; align-items: flex-end; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+.chat-form { display: flex; flex-direction: column; gap: 8px; align-items: stretch; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+.chat-form #chatSend { align-self: flex-end; }
 .chat-form textarea { flex: 1; resize: none; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 /* Leerzustand: dezent */
 .empty .empty-hint strong { color: var(--muted); font-weight: 400; }
@@ -521,11 +523,11 @@ body.scroll-locked { overflow: hidden; }
     </section>
     <section class="card card-body">
       <h2 class="card-title">Analyse-Module</h2>
-      <label class="module"><input type="checkbox" data-module="modul_1" checked><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Einstufung, KGV, Trend</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_2" checked><div><b>Dividendenanalyse</b><span>Rendite, Payout, Jahresertrag</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_3" checked><div><b>Asset Allocation</b><span>Bewertung, Klumpenrisiken</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_4" checked><div><b>Die 3 wichtigsten nächsten Steps</b><span>Top-3-Plan, Kaufen, Verkaufen</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_5" checked><div><b>Szenario- &amp; Risikoanalyse</b><span>KI-Crash, Zinsen, Öl, Krieg</span></div></label>
+      <label class="module"><input type="checkbox" data-module="modul_1"><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Einstufung, KGV, Trend</span></div></label>
+      <label class="module"><input type="checkbox" data-module="modul_2"><div><b>Dividendenanalyse</b><span>Rendite, Payout, Jahresertrag</span></div></label>
+      <label class="module"><input type="checkbox" data-module="modul_3"><div><b>Asset Allocation</b><span>Bewertung, Klumpenrisiken</span></div></label>
+      <label class="module"><input type="checkbox" data-module="modul_5"><div><b>Szenario- &amp; Risikoanalyse</b><span>KI-Crash, Zinsen, Öl, Krieg</span></div></label>
     </section>
 
     <div class="field-pair">
@@ -533,6 +535,7 @@ body.scroll-locked { overflow: hidden; }
         <h2 class="card-title">Gemini-Modell</h2>
         <select class="select" id="modelSelect" aria-label="Gemini-Modell">
           <option value="gemini-4-neon">4 Neon (groß)</option>
+          <option value="gemini-4-carbon">4 Carbon</option>
           <option value="gemini-4-hydrogen">4 Hydrogen (mittel)</option>
           <option value="gemini-3.8-flash" selected>3.8 Flash (klein)</option>
           <option value="gemini-helium">Helium (sehr klein)</option>
@@ -2426,6 +2429,7 @@ body.scroll-locked { overflow: hidden; }
     }
     /** Zeigt die Analyse als sicheres HTML, verdeckt Beträge (falls aktiv) und macht Tabellen sortierbar. */
     function renderAnalysis(md) {
+      dom.emptyState.classList.add('hidden');
       const raw = marked.parse(md, { gfm: true, breaks: false });
       dom.analysisOutput.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
       enhanceResultTables(dom.analysisOutput);
@@ -2677,8 +2681,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.19.1',
-  built: '2026-12-20T07:00:00+01:00'
+  number: '1.19.2',
+  built: '2026-12-20T09:40:00+01:00'
 };
 </script>
 <script>
