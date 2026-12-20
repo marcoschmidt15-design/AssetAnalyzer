@@ -109,6 +109,16 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog:fullscreen, .fundamentals-dialog.is-fullscreen { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
 .fundamentals-dialog.is-fullscreen { position: fixed; inset: 0; }
 .fundamentals-dialog:fullscreen .fundamentals-dialog-inner, .fundamentals-dialog.is-fullscreen .fundamentals-dialog-inner { max-height: 100vh; height: 100%; }
+/* Rückfragen zur Analyse */
+.chat-dialog { width: min(640px, 94vw); }
+.chat-messages { flex: 1 1 auto; min-height: 260px; max-height: 60vh; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.chat-bubble { max-width: 88%; padding: 10px 12px; border-radius: 12px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-bubble.user { align-self: flex-end; background: #DBEAFE; color: #0F172A; }
+.chat-bubble.model { align-self: flex-start; background: #F1F5F9; color: #0F172A; white-space: normal; }
+.chat-bubble.error { align-self: flex-start; background: #FEF2F2; color: #991B1B; }
+.chat-bubble.model p { margin: 0 0 6px; }
+.chat-form { display: flex; gap: 8px; align-items: flex-end; padding: 12px 18px 16px; border-top: 1px solid var(--border); }
+.chat-form textarea { flex: 1; resize: none; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 /* Leerzustand: dezent */
 .empty .empty-hint strong { color: var(--muted); font-weight: 400; }
 /* Depot-Tabelle */
@@ -551,6 +561,7 @@ body.scroll-locked { overflow: hidden; }
       <div class="result-actions hidden" id="resultActionButtons">
         <button class="btn-secondary" id="fullscreenButton" type="button">Vollbild</button>
         <button class="btn-secondary" id="copyMarkdownButton" type="button">Markdown kopieren</button>
+        <button class="btn-secondary icon-button" id="chatButton" type="button" aria-label="Rückfrage stellen" title="Rückfrage stellen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></button>
         <button class="btn-secondary" id="exportAnalysisButton" type="button">HTML exportieren</button>
       </div>
     </div>
@@ -597,6 +608,19 @@ body.scroll-locked { overflow: hidden; }
       <svg class="qr-code" role="img" aria-label="QR-Code für analyzer.marco-schmidt.com" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 198" preserveAspectRatio="xMidYMid meet"><path transform="scale(6)" class="qrline" stroke="#0f172a" d="M2 2.5h7m4 0h2m1 0h1m2 0h4m1 0h7m-29 1h1m5 0h1m2 0h2m1 0h1m3 0h3m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m1 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h3m4 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m10 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h5m2 0h1m1 0h1m1 0h1m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h4m1 0h5m-20 1h1m2 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m4 0h1m1 0h1m-22 1h1m2 0h1m1 0h4m2 0h1m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h1m-29 1h1m1 0h5m1 0h1m4 0h2m1 0h5m1 0h1m1 0h4m-28 1h1m1 0h1m1 0h1m3 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m2 0h2m1 0h2m-27 1h2m1 0h1m1 0h3m5 0h4m3 0h2m2 0h1m1 0h2m-29 1h1m1 0h4m1 0h1m1 0h1m3 0h2m4 0h2m-20 1h1m1 0h1m2 0h1m5 0h3m2 0h2m1 0h1m3 0h5m-29 1h1m2 0h1m1 0h1m3 0h3m4 0h2m1 0h1m1 0h3m1 0h1m1 0h1m-28 1h2m1 0h6m3 0h2m1 0h1m1 0h1m1 0h3m5 0h1m-27 1h2m1 0h2m1 0h2m1 0h1m2 0h2m1 0h2m3 0h3m1 0h1m2 0h1m-29 1h1m1 0h1m2 0h3m1 0h1m1 0h1m2 0h1m6 0h2m4 0h2m-25 1h2m5 0h2m1 0h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m-29 1h1m1 0h1m3 0h1m2 0h1m1 0h1m4 0h1m2 0h6m1 0h1m-19 1h2m4 0h1m1 0h1m2 0h2m3 0h1m1 0h3m-29 1h7m4 0h1m6 0h1m1 0h1m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h5m1 0h1m1 0h1m1 0h1m1 0h1m3 0h5m-29 1h1m1 0h3m1 0h1m2 0h1m5 0h3m2 0h5m3 0h1m-29 1h1m1 0h3m1 0h1m1 0h4m1 0h1m2 0h2m2 0h1m1 0h6m-28 1h1m1 0h3m1 0h1m2 0h2m1 0h2m2 0h2m1 0h3m2 0h3m1 0h1m-29 1h1m5 0h1m3 0h4m1 0h3m1 0h3m5 0h1m-28 1h7m1 0h1m2 0h4m1 0h2m1 0h2m1 0h1m1 0h2m1 0h1"/></svg>
       <a class="share-url" href="https://analyzer.marco-schmidt.com" target="_blank" rel="noopener">analyzer.marco-schmidt.com</a>
     </div>
+  </div>
+</dialog>
+<dialog class="fundamentals-dialog chat-dialog" id="chatDialog" aria-labelledby="chatTitle">
+  <div class="fundamentals-dialog-inner">
+    <div class="fundamentals-dialog-head">
+      <div><h2 id="chatTitle">Rückfragen zur Analyse</h2><div class="fundamentals-sub">Antworten beziehen sich auf die aktuelle Analyse</div></div>
+      <span class="fundamentals-actions"><button class="btn-secondary icon-button" id="chatCloseButton" type="button" aria-label="Schließen" title="Schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <form class="chat-form" id="chatForm">
+      <textarea id="chatInput" rows="2" placeholder="Frage eingeben …" aria-label="Frage eingeben"></textarea>
+      <button class="btn-primary" id="chatSend" type="submit">Senden</button>
+    </form>
   </div>
 </dialog>
 <dialog class="fundamentals-dialog depot-dialog" id="depotDialog" aria-labelledby="depotTitle">
@@ -1441,6 +1465,9 @@ body.scroll-locked { overflow: hidden; }
     /** Depotdaten aus dem Dokument (Tabelle), nur im Arbeitsspeicher; key = Dateien, für die sie gelten. */
     let depotData = null;
     let isDepotBusy = false;
+    /** Verlauf der Rückfragen zur aktuellen Analyse (nur im Arbeitsspeicher). */
+    let chatHistory = [];
+    let isChatBusy = false;
     /** Setzt Beschriftung und Farbe des Marktstatus-Buttons je nach Ladezustand. */
     function refreshMarketStatusButton() {
       const button = byId('marktstatusButton');
@@ -2203,6 +2230,69 @@ body.scroll-locked { overflow: hidden; }
       if (missing) sub.appendChild(document.createTextNode(' (ohne ' + missing + ' ohne Kurswert)'));
       updateDepotHeaders();
     }
+    /** Depotpositionen für die Rückfrage; bei „Beträge ausblenden“ ohne Beträge. */
+    function chatHoldings() {
+      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return [];
+      const hide = dom.hideAmounts.checked;
+      return depotData.holdings.map((h) => ({
+        name: h.name, isin: h.isin, quantity: h.quantity,
+        pricePerUnit: hide ? null : h.pricePerUnit,
+        value: hide ? null : h.value,
+      }));
+    }
+    function appendChatBubble(role, text) {
+      const box = byId('chatMessages');
+      const bubble = document.createElement('div');
+      bubble.className = 'chat-bubble ' + role;
+      bubble.textContent = text;
+      box.appendChild(bubble);
+      box.scrollTop = box.scrollHeight;
+      return bubble;
+    }
+    /** Schickt eine Rückfrage mit dem bisherigen Verlauf, der Analyse und den Depotdaten an Gemini. */
+    async function sendChatMessage(event) {
+      event.preventDefault();
+      const input = byId('chatInput');
+      const question = input.value.trim();
+      if (!question || isChatBusy || !analysisMarkdown) return;
+      input.value = '';
+      chatHistory.push({ role: 'user', text: question });
+      appendChatBubble('user', question);
+      const pending = appendChatBubble('model', '…');
+      isChatBusy = true;
+      byId('chatSend').disabled = true;
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: chatHistory,
+            analysis: dom.hideAmounts.checked ? maskAmountsInMarkdown(analysisMarkdown) : analysisMarkdown,
+            holdings: chatHoldings(),
+            currency: depotData ? depotData.currency : null,
+            model: dom.model.value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status);
+        chatHistory.push({ role: 'model', text: data.answer });
+        if (window.marked) {
+          const raw = marked.parse(data.answer, { gfm: true, breaks: true });
+          pending.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
+        } else {
+          pending.textContent = data.answer;
+        }
+        pending.className = 'chat-bubble model';
+      } catch (err) {
+        chatHistory.pop();
+        pending.className = 'chat-bubble error';
+        pending.textContent = err.message || 'Die Rückfrage konnte nicht beantwortet werden.';
+      } finally {
+        isChatBusy = false;
+        byId('chatSend').disabled = false;
+        byId('chatMessages').scrollTop = byId('chatMessages').scrollHeight;
+      }
+    }
     /** Exportiert die Depot-Tabelle als eigenständige HTML-Datei (Sortierung und Beträge-Ausblendung wie in der Ansicht). */
     function exportDepotAsHtml() {
       if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return;
@@ -2383,6 +2473,8 @@ body.scroll-locked { overflow: hidden; }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' bei der Analyse.');
         analysisMarkdown = data.result;
+        chatHistory = [];
+        byId('chatMessages').textContent = '';
         setAnalysisBusy(false);
         renderAnalysis(analysisMarkdown);
         completedAnalysisSignature = createAnalysisSignature();
@@ -2443,6 +2535,16 @@ body.scroll-locked { overflow: hidden; }
         // Browser ohne Vollbild für Dialoge: Ersatzansicht über die ganze Seite
         dialog.classList.add('is-fullscreen');
       }
+    });
+    byId('chatButton').addEventListener('click', () => {
+      byId('chatDialog').showModal();
+      byId('chatInput').focus();
+    });
+    byId('chatCloseButton').addEventListener('click', () => byId('chatDialog').close());
+    byId('chatDialog').addEventListener('click', (event) => { if (event.target === byId('chatDialog')) byId('chatDialog').close(); });
+    byId('chatForm').addEventListener('submit', sendChatMessage);
+    byId('chatInput').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); byId('chatForm').requestSubmit(); }
     });
     byId('depotButton').addEventListener('click', onDepotButtonClick);
     byId('hideAmountsToggle').addEventListener('change', () => { if (depotData) renderDepotTable(); });
@@ -2575,8 +2677,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.16',
-  built: '2026-12-20T06:56:00+01:00'
+  number: '1.19.1',
+  built: '2026-12-20T07:00:00+01:00'
 };
 </script>
 <script>
