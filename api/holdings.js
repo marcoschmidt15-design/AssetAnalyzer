@@ -34,6 +34,7 @@ const EXTRACTION_PROMPT = [
   'Pro Position: Unternehmen oder Fondsname (name), ISIN (isin, 12 Zeichen, sonst null),',
   'Stück bzw. Anzahl (quantity), Kurs pro Stück (pricePerUnit) und Kurswert (value).',
   'Zahlen ohne Tausendertrennzeichen, Dezimalpunkt statt Komma. Fehlt ein Wert, null setzen.',
+  'Auch die Cashposition (Verrechnungskonto, Guthaben, Bargeld) als eigene Zeile: name "Cashposition", isin null, quantity null, pricePerUnit null, value = Betrag.',
   'Erfinde keine Positionen. Währung (currency) als ISO-Code, z. B. EUR.',
 ].join(' ');
 
@@ -61,24 +62,30 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Der Server ist nicht konfiguriert (GEMINI_API_KEY fehlt).' });
   }
 
-  const { files } = req.body || {};
-  if (!Array.isArray(files) || files.length === 0) {
+  // items: je Datei entweder { text } (lesbares PDF) oder { fileBase64, mimeType } (Foto, Scan)
+  const { items: rawItems, files: legacyFiles } = req.body || {};
+  const items = Array.isArray(rawItems) ? rawItems : Array.isArray(legacyFiles) ? legacyFiles : null;
+  if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Es wurde keine Datei übermittelt.' });
   }
-  if (files.length > MAX_FILES) {
+  if (items.length > MAX_FILES) {
     return res.status(400).json({ error: `Zu viele Dateien (maximal ${MAX_FILES}).` });
   }
-  let totalBase64Length = 0;
-  for (const file of files) {
-    if (!file || typeof file.fileBase64 !== 'string' || !file.fileBase64) {
+  let totalLength = 0;
+  for (const item of items) {
+    if (item && typeof item.text === 'string' && item.text.trim()) {
+      totalLength += item.text.length;
+      continue;
+    }
+    if (!item || typeof item.fileBase64 !== 'string' || !item.fileBase64) {
       return res.status(400).json({ error: 'Eine der Dateien ist leer oder ungültig.' });
     }
-    if (!ALLOWED_MIME_TYPES.includes(file.mimeType)) {
+    if (!ALLOWED_MIME_TYPES.includes(item.mimeType)) {
       return res.status(400).json({ error: 'Dateityp nicht unterstützt. Erlaubt sind PDF, PNG und JPG.' });
     }
-    totalBase64Length += file.fileBase64.length;
+    totalLength += item.fileBase64.length;
   }
-  if (totalBase64Length > MAX_BASE64_LENGTH) {
+  if (totalLength > MAX_BASE64_LENGTH) {
     return res.status(413).json({ error: 'Die Dateien sind zusammen zu groß (maximal ca. 4 MB).' });
   }
 
@@ -87,7 +94,9 @@ export default async function handler(req, res) {
       {
         role: 'user',
         parts: [
-          ...files.map((file) => ({ inlineData: { mimeType: file.mimeType, data: file.fileBase64 } })),
+          ...items.map((item) => (typeof item.text === 'string'
+            ? { text: 'Textinhalt des Depotdokuments:\n' + item.text }
+            : { inlineData: { mimeType: item.mimeType, data: item.fileBase64 } })),
           { text: EXTRACTION_PROMPT },
         ],
       },
