@@ -94,6 +94,7 @@ export default async function handler(req, res) {
     ],
     generationConfig: {
       temperature: 0,
+      thinkingConfig: { thinkingLevel: 'low' },
       responseMimeType: 'application/json',
       responseSchema: HOLDINGS_SCHEMA,
     },
