@@ -1198,7 +1198,6 @@ body.scroll-locked { overflow: hidden; }
       renderFileList();
       updateAnalyzeControls();
       refreshDepotButton();
-      loadDepotData();
       const needsLoad = added.some(isLoadableFile);
       const fundamentalsLoad = needsLoad ? startFundamentalsLoad() : Promise.resolve();
       fundamentalsLoad.then(loadMarketStatus);
@@ -1252,7 +1251,6 @@ body.scroll-locked { overflow: hidden; }
       renderFundamentals();
       updateAnalyzeControls();
       refreshDepotButton();
-      if (uploadedFiles.length) loadDepotData();
       const hasPending = uploadedFiles.some((f) => isLoadableFile(f) && !(fundamentals && fundamentals.fileKeys.includes(buildFileKey(f))));
       if (hasPending) startFundamentalsLoad();
     }
@@ -2573,8 +2571,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.18.7',
-  built: '2026-12-20T05:21:00+01:00'
+  number: '1.18.8',
+  built: '2026-12-20T05:37:00+01:00'
 };
 </script>
 <script>
