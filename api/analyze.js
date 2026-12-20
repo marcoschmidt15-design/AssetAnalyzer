@@ -3,7 +3,7 @@
 // Aufbau: Konstanten -> Aufbereitung der Fundamentaldaten für den Prompt -> HTTP-Handler (Validierung, Gemini-Aufruf).
 // Hinweis: Lege im Projekt-Root eine package.json mit { "type": "module" } an.
 
-const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen'];
+const ALLOWED_MODELS = ['gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-helium'];
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 // Vercel erlaubt ca. 4,5 MB Request-Body; Base64 ist ~33 % größer als die Originaldatei.
@@ -93,6 +93,21 @@ function buildMarketPromptBlock(market) {
   );
 }
 
+/** Übernimmt nur geprüfte Depotpositionen (Name, ISIN, Stück, Kurs, Kurswert). */
+function sanitizeHoldings(list) {
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  return (Array.isArray(list) ? list : [])
+    .filter((h) => h && typeof h.name === 'string' && h.name.trim())
+    .slice(0, 200)
+    .map((h) => ({
+      name: h.name.trim().slice(0, 120),
+      isin: typeof h.isin === 'string' && /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(h.isin.trim().toUpperCase()) ? h.isin.trim().toUpperCase() : null,
+      quantity: num(h.quantity),
+      pricePerUnit: num(h.pricePerUnit),
+      value: num(h.value),
+    }));
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -113,32 +128,16 @@ export default async function handler(req, res) {
     }
   }
 
-  const { files: rawFiles, fileBase64: legacyBase64, mimeType: legacyMimeType, systemPrompt, model, fundamentalsData, marketStatus } = body || {};
-  // Neu: mehrere Dateien als "files"; ältere Clients senden eine einzelne Datei
-  const files = Array.isArray(rawFiles) ? rawFiles : legacyBase64 ? [{ fileBase64: legacyBase64, mimeType: legacyMimeType }] : [];
+  const { holdings: rawHoldings, currency, systemPrompt, model, fundamentalsData, marketStatus } = body || {};
   const selectedModel = model || DEFAULT_MODEL;
 
   if (!ALLOWED_MODELS.includes(selectedModel)) {
     return res.status(400).json({ error: 'Unbekanntes Modell. Erlaubt: ' + ALLOWED_MODELS.join(', ') + '.' });
   }
-  if (files.length === 0) {
-    return res.status(400).json({ error: 'Es wurde keine Datei übermittelt.' });
-  }
-  if (files.length > MAX_FILES) {
-    return res.status(400).json({ error: `Zu viele Dateien (maximal ${MAX_FILES}).` });
-  }
-  let totalBase64Length = 0;
-  for (const file of files) {
-    if (!file || typeof file.fileBase64 !== 'string' || !file.fileBase64) {
-      return res.status(400).json({ error: 'Eine der Dateien ist leer oder ungültig.' });
-    }
-    if (!ALLOWED_MIME_TYPES.includes(file.mimeType)) {
-      return res.status(400).json({ error: 'Dateityp nicht unterstützt. Erlaubt sind PDF, PNG und JPG.' });
-    }
-    totalBase64Length += file.fileBase64.length;
-  }
-  if (totalBase64Length > MAX_BASE64_LENGTH) {
-    return res.status(413).json({ error: 'Die Dateien sind zusammen zu groß (maximal ca. 4 MB).' });
+  // Nur die Depottabelle geht an das Modell, keine PDF
+  const holdings = sanitizeHoldings(rawHoldings);
+  if (holdings.length === 0) {
+    return res.status(400).json({ error: 'Keine Depotdaten übermittelt.' });
   }
   if (!systemPrompt || typeof systemPrompt !== 'string' || !systemPrompt.trim()) {
     return res.status(400).json({ error: 'Der System-Prompt ist leer.' });
@@ -155,10 +154,8 @@ export default async function handler(req, res) {
       {
         role: 'user',
         parts: [
-          ...files.map((file) => ({ inlineData: { mimeType: file.mimeType, data: file.fileBase64 } })),
-          { text: files.length > 1
-            ? 'Analysiere alle hochgeladenen Dokumente gemeinsam als zusammengehöriges Depot gemäß deinen Anweisungen.'
-            : 'Analysiere das hochgeladene Dokument gemäß deinen Anweisungen.' },
+          { text: 'Depotdaten (aus dem Depotdokument extrahiert, Währung: ' + (currency || 'unbekannt') + '):\n' + JSON.stringify(holdings) },
+          { text: 'Analysiere dieses Depot gemäß deinen Anweisungen. Verwende ausschließlich die gelieferten Depotdaten.' },
         ],
       },
     ],
