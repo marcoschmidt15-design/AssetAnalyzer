@@ -128,7 +128,7 @@ export default async function handler(req, res) {
     }
   }
 
-  const { holdings: rawHoldings, currency, systemPrompt, model, fundamentalsData, marketStatus } = body || {};
+  const { holdings: rawHoldings, currency, systemPrompt, model, fundamentalsData, marketStatus, useSearch } = body || {};
   const selectedModel = model || DEFAULT_MODEL;
 
   if (!ALLOWED_MODELS.includes(selectedModel)) {
@@ -149,6 +149,8 @@ export default async function handler(req, res) {
   if (verifiedMarket) systemPromptWithFundamentals += `\n\n${buildMarketPromptBlock(verifiedMarket)}`;
 
   const geminiRequestBody = {
+    // Detailanalyse: aktuelle News über die Google-Suche holen
+    ...(useSearch === true ? { tools: [{ google_search: {} }] } : {}),
     systemInstruction: { parts: [{ text: systemPromptWithFundamentals }] },
     contents: [
       {
