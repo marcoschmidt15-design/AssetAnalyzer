@@ -109,6 +109,9 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog:fullscreen, .fundamentals-dialog.is-fullscreen { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
 .fundamentals-dialog.is-fullscreen { position: fixed; inset: 0; }
 .fundamentals-dialog:fullscreen .fundamentals-dialog-inner, .fundamentals-dialog.is-fullscreen .fundamentals-dialog-inner { max-height: 100vh; height: 100%; }
+/* Weitere Module (ausklappbar) */
+.more-modules-toggle { width: 100%; text-align: left; padding: 8px 4px; font-size: 13px; color: var(--muted); }
+.more-modules[hidden] { display: none; }
 /* Rückfragen zur Analyse */
 .chat-dialog { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
 .chat-dialog .fundamentals-dialog-inner { height: 100%; max-height: 100vh; }
@@ -525,9 +528,13 @@ body.scroll-locked { overflow: hidden; }
       <h2 class="card-title">Analyse-Module</h2>
       <label class="module"><input type="checkbox" data-module="modul_4" checked><div><b>Die 3 wichtigsten nächsten Steps</b><span>Top-3-Plan, Kaufen, Verkaufen</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_1"><div><b>Einzelwertanalyse &amp; Charttechnik</b><span>Einstufung, KGV, Trend</span></div></label>
-      <label class="module"><input type="checkbox" data-module="modul_2"><div><b>Dividendenanalyse</b><span>Rendite, Payout, Jahresertrag</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_3"><div><b>Asset Allocation</b><span>Bewertung, Klumpenrisiken</span></div></label>
+      <button class="btn-link more-modules-toggle" id="moreModulesToggle" type="button" aria-expanded="false" aria-controls="moreModules">Weitere Module ▾</button>
+      <div class="more-modules" id="moreModules" hidden>
+      <label class="module"><input type="checkbox" data-module="modul_2"><div><b>Dividendenanalyse</b><span>Rendite, Payout, Jahresertrag</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_5"><div><b>Szenario- &amp; Risikoanalyse</b><span>KI-Crash, Zinsen, Öl, Krieg</span></div></label>
+      <label class="module"><input type="checkbox" data-module="modul_6"><div><b>Detailanalyse</b><span>Unternehmen aus den Zusatzanweisungen</span></div></label>
+      </div>
     </section>
 
     <div class="field-pair">
@@ -707,7 +714,7 @@ body.scroll-locked { overflow: hidden; }
 
   const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
   const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
-  const MODULE_ORDER = ['modul_1', 'modul_2', 'modul_3', 'modul_4', 'modul_5'];
+  const MODULE_ORDER = ['modul_1', 'modul_2', 'modul_3', 'modul_4', 'modul_5', 'modul_6'];
   const byId = (id) => document.getElementById(id);
   // Erkennt Beträge (€/EUR/$, Mio/Mrd) und Stückzahlen (Stück, Anteile, Aktien)
   const ABSOLUTE_AMOUNT_PATTERN = /(?:(?:€|EUR|USD|\$)\s?\d(?:[\d.,\u00A0]*\d)?(?:\s?(?:k|Tsd|Mio|Mrd)\.?)?|[+\-−]?\d(?:[\d.,\u00A0]*\d)?(?:\s?[–-]\s?\d(?:[\d.,\u00A0]*\d)?)?(?:\s?(?:k|Tsd|Mio|Mrd)\.?)?\s?(?:€|EUR|Euro|USD|\$)|\d(?:[\d.,\u00A0]*\d)?\s?(?:Stück|Stk\.?|Anteile|Anteil|Aktien))(?![\wÄÖÜäöüß])/gi;
@@ -1192,7 +1199,8 @@ body.scroll-locked { overflow: hidden; }
     function updateAnalyzeControls() {
       const anyModule = moduleCheckboxes.some((c) => c.checked);
       const isAnalysisCompleted = completedAnalysisSignature !== null && completedAnalysisSignature === createAnalysisSignature();
-      dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFiles.length && anyModule);
+      const detailMissing = moduleCheckboxes.some((c) => c.dataset.module === 'modul_6' && c.checked) && !dom.extra.value.trim();
+      dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFiles.length && anyModule) || detailMissing;
       dom.analyzeButton.classList.toggle('is-completed', isAnalysisCompleted && !isBusy);
       dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Ändere Module, Modell oder Anweisungen, um erneut zu analysieren.' : '';
       // Nur ohne Datei gesperrt; das laufende Laden blockiert der Klick-Handler selbst
@@ -2447,6 +2455,12 @@ body.scroll-locked { overflow: hidden; }
       if (!uploadedFiles.length) return;
       clearError();
       if (!moduleCheckboxes.some((c) => c.checked)) return;
+      const detailChecked = moduleCheckboxes.some((c) => c.dataset.module === 'modul_6' && c.checked);
+      if (detailChecked && !dom.extra.value.trim()) {
+        showInstructionError('Für die Detailanalyse bitte im Feld „Zusätzliche Anweisungen“ das Unternehmen bzw. die Werte eingeben.');
+        dom.extra.focus();
+        return;
+      }
       const systemPrompt = dom.systemPromptField.value.trim();
       if (!systemPrompt) { showError('Der System-Prompt ist leer. Setze ihn auf Standard zurück.'); return; }
 
@@ -2470,6 +2484,7 @@ body.scroll-locked { overflow: hidden; }
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             holdings: depot.holdings, currency: depot.currency, systemPrompt, model: dom.model.value,
+            useSearch: detailChecked,
             fundamentalsData: fundamentals ? { fetchedAt: fundamentals.fetchedAt, data: fundamentals.data } : undefined,
             marketStatus: marketStatusData || undefined
           })
@@ -2539,6 +2554,12 @@ body.scroll-locked { overflow: hidden; }
         // Browser ohne Vollbild für Dialoge: Ersatzansicht über die ganze Seite
         dialog.classList.add('is-fullscreen');
       }
+    });
+    byId('moreModulesToggle').addEventListener('click', () => {
+      const box = byId('moreModules');
+      box.hidden = !box.hidden;
+      byId('moreModulesToggle').setAttribute('aria-expanded', String(!box.hidden));
+      byId('moreModulesToggle').textContent = box.hidden ? 'Weitere Module ▾' : 'Weitere Module ▴';
     });
     byId('chatButton').addEventListener('click', () => {
       byId('chatDialog').showModal();
@@ -2613,7 +2634,7 @@ Schreibe alle Antworten in einfachem, eindeutigem technischem Deutsch:
 Diese Regeln ändern weder die Tabellenstruktur noch die Genauigkeit der Module.`,
 
   // Gemeinsame Gliederung für JEDES Modul: Überschrift, Fazit und Handlungsempfehlung
-  moduleTitles: { modul_1: 'Einzelwertanalyse & Charttechnik', modul_2: 'Dividendenanalyse', modul_3: 'Asset Allocation', modul_4: 'Top 3 nächste Steps', modul_5: 'Szenario- & Risikoanalyse' },
+  moduleTitles: { modul_1: 'Einzelwertanalyse & Charttechnik', modul_2: 'Dividendenanalyse', modul_3: 'Asset Allocation', modul_4: 'Top 3 nächste Steps', modul_5: 'Szenario- & Risikoanalyse', modul_6: 'Detailanalyse' },
   moduleClosing: `GLIEDERUNG DIESES MODULS: Beginne die Ausgabe des Moduls mit der Überschrift der Ebene 1: "# Modul: {NAME}". Nutze Überschriften der Ebene 2 ("##") für alle Abschnitte des Moduls, auch für Abschnitte wie "Top 3 Käufe", "Top 3 Verkäufe" oder "Sofortmaßnahmen". Nutze die Ebene 3 ("###") nur für Unterpunkte innerhalb eines Abschnitts. Beende das Modul IMMER mit genau diesen zwei Abschnitten der Ebene 2:
 ## Fazit
 Fasse die Kernaussage des Moduls in 2 bis 4 kurzen Sätzen zusammen.
@@ -2665,7 +2686,20 @@ Analysiere, welche Risiken und Chancen das Portfolio bei wirtschaftlichen und po
 1. Erstelle eine Tabelle: Szenario | Besonders betroffene Positionen/Sektoren | Auswirkung (negativ / neutral / positiv) | Geschätzte Größenordnung der Auswirkung auf das Depot | Begründung.
 2. Nenne pro Szenario die größten Verlierer und Gewinner im Depot.
 3. Fasse zusammen, welche 2–3 Szenarien das Depot am stärksten gefährden und welche Positionen das Risiko bündeln.
-Bleibe politisch neutral und betrachte ausschließlich die erwarteten Markt-, Sektor- und Zinseffekte. Kennzeichne alle Einschätzungen transparent als Schätzungen.`
+Bleibe politisch neutral und betrachte ausschließlich die erwarteten Markt-, Sektor- und Zinseffekte. Kennzeichne alle Einschätzungen transparent als Schätzungen.`,
+    modul_6: `[MODUL: DETAILANALYSE]
+Die Zusatzanweisungen des Nutzers nennen ein oder mehrere Unternehmen (Name oder Ticker). Erstelle für jedes genannte Unternehmen eine ausführliche Detailanalyse. Verwende die Fundamentaldaten aus den Depotdaten und den Fundamentaldaten. Fehlt ein Wert, schreibe "nicht verfügbar" und schätze ihn nicht.
+Gliedere die Analyse pro Unternehmen mit Überschriften der Ebene 2 in genau diesen Abschnitten:
+1. Beschreibung und Geschäftsmodell: Was das Unternehmen macht, wichtigste Produkte und Umsatzquellen.
+2. Aktuelle News: Die wichtigsten aktuellen Meldungen der letzten Monate mit Datum und Quelle. Gibt es keine verlässlichen aktuellen Quellen, schreibe das ausdrücklich.
+3. Bedeutung im Markt: Marktposition, Wettbewerber, Alleinstellungsmerkmale.
+4. Lieferketten und Abhängigkeiten: Wichtige Zulieferer, Kunden, Rohstoffe, geografische Abhängigkeiten und Klumpenrisiken.
+5. Fundamentaldaten im Detail: Umsatz und EBIT (letzte Jahre), Gewinnentwicklung, Margen, KGV und KBV, Verschuldung, Free Cashflow, Dividende, Analystenschätzungen. Nenne Zahlen nur aus den gelieferten Daten.
+6. Zukunftsaussichten: Welche Faktoren das Wachstum stützen oder bremsen können, mit Zeitbezug.
+7. Chancen: Konkrete Chancen für die Kursentwicklung und das Geschäft.
+8. Risiken: Konkrete Risiken (operativ, finanziell, regulatorisch, geopolitisch) mit Einschätzung der Schwere.
+9. Einordnung im Depot: Depotanteil, Beitrag zu Klumpenrisiken und Rendite- oder Risikoprofil.
+Wichtig: Trenne Fakten (mit Quelle oder Datenstand) klar von eigenen Einschätzungen. Keine Kursziele erfinden.`,
   },
 
   // Wird nur angehängt, wenn "Absolute Zahlen verschleiern" aktiv ist
@@ -2681,8 +2715,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.19.3',
-  built: '2026-12-20T09:51:00+01:00'
+  number: '1.20.0',
+  built: '2026-12-21T17:59:00+01:00'
 };
 </script>
 <script>
