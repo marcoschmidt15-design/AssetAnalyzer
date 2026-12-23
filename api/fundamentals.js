@@ -165,18 +165,22 @@ const PRICE_CHANGE_PERIODS = [
 ];
 
 /** Prozentuale Kursveränderung je Zeitraum (Tag, Woche, Monat, 3 Monate, Jahr, 3 Jahre) aus der Tageskursreihe. */
-/** Abstand des aktuellen Kurses zum höchsten Monatskurs der letzten 5 Jahre in Prozent (negativ = darunter). */
-async function fetchBelowAllTimeHigh(symbol) {
+/** Monatskurse der letzten 5 Jahre: Abstand des aktuellen Kurses zum höchsten Monatskurs (negativ = darunter) und Verlauf für das Diagramm. */
+async function fetchFiveYearPrices(symbol) {
   const data = await fetchYahooJson(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1mo&range=5y`);
   const result = data?.chart?.result?.[0];
   const quote = result?.indicators?.quote?.[0] || {};
+  const timestamps = result?.timestamp || [];
   const highs = (quote.high || []).filter((v) => typeof v === 'number' && v > 0);
-  if (highs.length === 0) return null;
+  const priceHistory = timestamps
+    .map((t, i) => ({ t, c: typeof quote.close?.[i] === 'number' && quote.close[i] > 0 ? Math.round(quote.close[i] * 100) / 100 : null }))
+    .filter((p) => p.c !== null);
+  if (highs.length === 0) return { belowAllTimeHigh: null, priceHistory };
   const allTimeHigh = Math.max(...highs);
   const closes = (quote.close || []).filter((v) => typeof v === 'number' && v > 0);
   const current = typeof result?.meta?.regularMarketPrice === 'number' ? result.meta.regularMarketPrice : closes[closes.length - 1];
-  if (!Number.isFinite(current)) return null;
-  return roundTo((current / allTimeHigh - 1) * 100);
+  const belowAllTimeHigh = Number.isFinite(current) ? roundTo((current / allTimeHigh - 1) * 100) : null;
+  return { belowAllTimeHigh, priceHistory };
 }
 
 async function fetchPriceChanges(symbol) {
@@ -367,9 +371,9 @@ async function fetchMetricsForSymbol(item) {
   } catch (err) {
     if (err.status === 429) throw err;
   }
-  // Abstand zum All-Time High; Fehler lassen die Spalte einfach leer
+  // 5-Jahres-Kurse: Abstand zum Hoch und Verlauf für das Diagramm; Fehler lassen die Felder leer
   try {
-    details.belowAllTimeHigh = await fetchBelowAllTimeHigh(item.symbol);
+    Object.assign(details, await fetchFiveYearPrices(item.symbol));
   } catch (err) {
     if (err.status === 429) throw err;
   }
