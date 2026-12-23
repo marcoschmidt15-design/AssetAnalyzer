@@ -90,7 +90,6 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog-inner { display: flex; flex-direction: column; max-height: 86vh; }
 .fundamentals-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 24px; border-bottom: 1px solid var(--border); }
 .fundamentals-dialog-head h2 { margin: 0 0 2px; font-size: 17px; font-weight: 600; }
-.fundamentals-dialog-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .fundamentals-actions { display: flex; align-items: center; gap: 8px; }
 .fundamentals-dialog-head { gap: 12px; align-items: center; }
 .fundamentals-dialog-head .fundamentals-actions { margin-left: auto; }
@@ -421,7 +420,6 @@ html { -webkit-text-size-adjust: 100%; }
 body.scroll-locked { overflow: hidden; }
 .layout > * { min-width: 0; }
 .result { scroll-margin-top: 88px; }
-.label-short { display: none; }
 .badge-count { white-space: nowrap; }
 .result.fullscreen-fallback .result-head { position: sticky; top: 0; background: var(--card); z-index: 2; }
 .result:fullscreen .analysis-content, .result.fullscreen-fallback .analysis-content { font-size: 16px; line-height: 1.65; max-width: 1400px; margin: 0 auto; width: 100%; }
@@ -444,8 +442,6 @@ body.scroll-locked { overflow: hidden; }
   .brand img { width: 36px; height: 36px; flex: none; }
   .nav h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #openPromptButton { flex: none; padding: 9px 12px; }
-  .label-long { display: none; }
-  .label-short { display: inline; }
   .layout { padding: 12px 12px 28px; }
   .card-body, .card-body.sm { padding: 16px; }
   .card-title, .card-body.sm .card-title { font-size: 14px; margin-bottom: 12px; }
@@ -1072,52 +1068,68 @@ body.scroll-locked { overflow: hidden; }
   }
 
   function initializeApp() {
-    const categoryStyles = document.createElement('style');
-    categoryStyles.textContent = buildCategoryCss('.fundamentals-table thead th', '.fundamentals-table tbody tr td');
-    document.head.appendChild(categoryStyles);
-    try { localStorage.removeItem(LEGACY_FUNDAMENTALS_STORAGE_KEY); } catch { /* Speicher nicht verfügbar */ }
-    const dom = {
-      dropzone: byId('dropzone'), fileInput: byId('fileInput'), fileList: byId('fileList'), addFileButton: byId('addFileButton'),
-      
-      analyzeButton: byId('analyzeButton'), errorMessage: byId('errorMessage'),
-      emptyState: byId('emptyState'), loadingState: byId('loadingState'), loadingStatusText: byId('loadingStatusText'),
-      analysisOutput: byId('analysisOutput'), resultActionButtons: byId('resultActionButtons'),
-      copyMarkdownButton: byId('copyMarkdownButton'), exportAnalysisButton: byId('exportAnalysisButton'), fullscreenButton: byId('fullscreenButton'),
-      fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsFullscreenButton: byId('fundamentalsFullscreenButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
-      drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
-      badge: byId('activeModuleBadge'),
-      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsCloseButton: byId('fundamentalsCloseButton'),
-      fundamentalsTableBody: byId('fundamentalsTableBody'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
-    };
-    const moduleCheckboxes = Array.from(document.querySelectorAll('input[data-module]'));
+    // ======================================================================
+    // Meldungen, Netzwerk und Statusanzeige
+    // ======================================================================
 
-    /* ---------- System-Prompt ---------- */
-    /** Setzt den System-Prompt aus Basis-Prompt, aktiven Modulen, Zusatzanweisungen und Datenschutz-Zusatz zusammen. */
-    function composeSystemPrompt() {
-      const active = MODULE_ORDER.filter((key) => moduleCheckboxes.find((c) => c.dataset.module === key).checked);
-      const parts = [PROMPT_CONFIG.base, PROMPT_CONFIG.writingStyle].concat(active.map((k) => PROMPT_CONFIG.modules[k] + '\n' + PROMPT_CONFIG.moduleClosing.replace('{NAME}', PROMPT_CONFIG.moduleTitles[k])));
-      const extra = dom.extra.value.trim();
-      if (extra) parts.push('[ZUSÄTZLICHE ANWEISUNGEN DES NUTZERS]\n' + extra);
-      if (dom.hideAmounts.checked) parts.push(PROMPT_CONFIG.privacy);
-      return parts.join('\n\n');
+    function showError(msg) {
+      dom.errorMessage.textContent = msg;
+      dom.errorMessage.classList.remove('hidden');
     }
-    function updateSystemPromptLength() {
-      dom.systemPromptLength.textContent = dom.systemPromptField.value.length.toLocaleString('de-DE') + ' Zeichen';
-    }
-    /** Erzeugt den System-Prompt neu und aktualisiert Badge und Bedienelemente. */
-    function rebuildSystemPrompt() {
-      const count = moduleCheckboxes.filter((c) => c.checked).length;
-      dom.badge.textContent = count + ' aktiv';
-      dom.systemPromptField.value = composeSystemPrompt();
-      updateSystemPromptLength();
-      updateAnalyzeControls();
-    }
-    moduleCheckboxes.forEach((c) => c.addEventListener('change', rebuildSystemPrompt));
-    dom.model.addEventListener('change', updateAnalyzeControls);
-    dom.extra.addEventListener('input', rebuildSystemPrompt);
-    dom.hideAmounts.addEventListener('change', () => { rebuildSystemPrompt(); if (analysisMarkdown) renderAnalysis(analysisMarkdown); });
 
-    /* ---------- Datenschutz: Zahlen verschleiern ---------- */
+    function clearError() { dom.errorMessage.classList.add('hidden'); }
+
+    /** Liest eine Datei als Base64-String (ohne Data-URL-Präfix). */
+    function readFileAsBase64(f) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(new Error('Die Datei konnte nicht gelesen werden.'));
+        reader.readAsDataURL(f);
+      });
+    }
+
+    /** Sendet eine Anfrage; bricht sie durch eine Pause im Hintergrund ab, wird sie nach der Rückkehr einmal erneut gesendet. */
+    async function fetchWithResume(url, options) {
+      try {
+        return await fetch(url, options);
+      } catch (err) {
+        if (!(err instanceof TypeError)) throw err;
+        setStatusText('Verbindung unterbrochen. Wird nach Rückkehr erneut gesendet …');
+        await new Promise((resolve) => {
+          if (!document.hidden) resolve();
+          else document.addEventListener('visibilitychange', resolve, { once: true });
+        });
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        try {
+          return await fetch(url, options);
+        } catch (retryErr) {
+          throw new Error('Die Verbindung wurde unterbrochen. Bitte die Analyse erneut starten.');
+        }
+      }
+    }
+
+    function setStatusText(t) {
+      const s = byId('btnStatus'); if (s) s.textContent = t;
+      dom.loadingStatusText.textContent = t;
+    }
+
+    /** Zeigt eine Fehlermeldung direkt unter dem Textfeld der zusätzlichen Anweisungen. */
+    function showInstructionError(message) {
+      const box = byId('instructionError');
+      box.textContent = message;
+      box.classList.remove('hidden');
+    }
+
+    /** Liest eine Textdatei (TXT, MD oder HTML) und hängt ihren Text an die zusätzlichen Anweisungen an. Die Datei wird nicht angezeigt. */
+    function clearInstructionError() {
+      byId('instructionError').classList.add('hidden');
+    }
+
+    // ======================================================================
+    // Formatierung, Beträge und Masken
+    // ======================================================================
+
     function createMaskedValue(value) {
       const span = document.createElement('span');
       span.className = 'masked';
@@ -1128,6 +1140,7 @@ body.scroll-locked { overflow: hidden; }
       span.title = 'Klicken zum Anzeigen';
       return span;
     }
+
     function maskAmountColumns(root) {
       root.querySelectorAll('table').forEach((table) => {
         const cols = Array.from(table.querySelectorAll('thead th')).map((th) => isMaskedColumn(th.textContent));
@@ -1140,6 +1153,7 @@ body.scroll-locked { overflow: hidden; }
         });
       });
     }
+
     /** Verdeckt Beträge und Betragsspalten im Markdown (für „Markdown kopieren“). */
     function maskAmountsInMarkdown(md) {
       const isSep = (t) => /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(t);
@@ -1156,6 +1170,7 @@ body.scroll-locked { overflow: hidden; }
       });
       return out.join('\n').replace(ABSOLUTE_AMOUNT_PATTERN, MASK_PLACEHOLDER);
     }
+
     /** Ersetzt Beträge und Stückzahlen im Ergebnis durch Platzhalter (Klick zeigt den Wert). */
     function maskAbsoluteAmounts(root) {
       maskAmountColumns(root);
@@ -1179,59 +1194,112 @@ body.scroll-locked { overflow: hidden; }
         node.parentNode.replaceChild(frag, node);
       });
     }
+
     function toggleMaskedValue(span) {
       const shown = span.classList.toggle('revealed');
       span.textContent = shown ? span.dataset.value : MASK_PLACEHOLDER;
     }
-    dom.analysisOutput.addEventListener('click', (e) => { const s = e.target.closest('.masked'); if (s) toggleMaskedValue(s); });
-    dom.analysisOutput.addEventListener('keydown', (e) => {
-      const s = e.target.closest && e.target.closest('.masked');
-      if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleMaskedValue(s); }
-    });
-    dom.systemPromptField.addEventListener('input', () => { updateSystemPromptLength(); updateAnalyzeControls(); });
-    byId('resetPromptButton').addEventListener('click', rebuildSystemPrompt);
 
-    /* ---------- Drawer ---------- */
+    function formatFileSize(bytes) {
+      return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(0) + ' KB' : (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    }
+
+    /** Gemeinsame Farbskala für wertabhängige Farben: t = 0 maximal Rot (#D20000), t = 1 maximal Grün (#038901), dazwischen Orange, Gelb und Hellgrün. */
+    function valueScaleColor(t) {
+      const stops = [
+        [0, [0xD2, 0x00, 0x00]], [0.3, [0xFF, 0x54, 0x01]], [0.5, [0xFD, 0xCF, 0x00]],
+        [0.75, [0x73, 0xD6, 0x45]], [0.87, [0x3C, 0xB3, 0x4B]], [1, [0x03, 0x89, 0x01]],
+      ];
+      const v = Math.max(0, Math.min(1, t));
+      for (let i = 1; i < stops.length; i++) {
+        if (v <= stops[i][0]) {
+          const [t0, c0] = stops[i - 1];
+          const [t1, c1] = stops[i];
+          const k = (v - t0) / (t1 - t0);
+          return 'rgb(' + c0.map((c, j) => Math.round(c + (c1[j] - c) * k)).join(', ') + ')';
+        }
+      }
+      return 'rgb(3, 137, 1)';
+    }
+
+    function formatNumber(v, d = 2) {
+      return typeof v === 'number' ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+    }
+
+    /** Große Zahlen lesbar: 2,45 Mrd. / 1,20 Bio.; mit Währung, wenn angegeben. Fehlende Werte ergeben null. */
+    function formatCompact(v, currency) {
+      if (!isNumber(v)) return null;
+      const abs = Math.abs(v);
+      const [divisor, unit] = abs >= 1e12 ? [1e12, ' Bio.'] : abs >= 1e9 ? [1e9, ' Mrd.'] : abs >= 1e6 ? [1e6, ' Mio.'] : [1, ''];
+      const text = divisor === 1 ? formatNumber(v, Number.isInteger(v) ? 0 : 2) : formatNumber(v / divisor, 2) + unit;
+      return text + (currency ? ' ' + currency : '');
+    }
+
+    // ======================================================================
+    // Systemprompt und Module
+    // ======================================================================
+
+    /** Setzt den System-Prompt aus Basis-Prompt, aktiven Modulen, Zusatzanweisungen und Datenschutz-Zusatz zusammen. */
+    function composeSystemPrompt() {
+      const active = MODULE_ORDER.filter((key) => moduleCheckboxes.find((c) => c.dataset.module === key).checked);
+      const parts = [PROMPT_CONFIG.base, PROMPT_CONFIG.writingStyle].concat(active.map((k) => PROMPT_CONFIG.modules[k] + '\n' + PROMPT_CONFIG.moduleClosing.replace('{NAME}', PROMPT_CONFIG.moduleTitles[k])));
+      const extra = dom.extra.value.trim();
+      if (extra) parts.push('[ZUSÄTZLICHE ANWEISUNGEN DES NUTZERS]\n' + extra);
+      if (dom.hideAmounts.checked) parts.push(PROMPT_CONFIG.privacy);
+      return parts.join('\n\n');
+    }
+
+    function updateSystemPromptLength() {
+      dom.systemPromptLength.textContent = dom.systemPromptField.value.length.toLocaleString('de-DE') + ' Zeichen';
+    }
+
+    /** Erzeugt den System-Prompt neu und aktualisiert Badge und Bedienelemente. */
+    function rebuildSystemPrompt() {
+      const count = moduleCheckboxes.filter((c) => c.checked).length;
+      dom.badge.textContent = count + ' aktiv';
+      dom.systemPromptField.value = composeSystemPrompt();
+      updateSystemPromptLength();
+      updateAnalyzeControls();
+    }
+
     function openPromptDrawer() {
       dom.drawer.classList.add('open'); dom.backdrop.classList.add('open');
       dom.drawer.setAttribute('aria-hidden', 'false');
       setTimeout(() => dom.systemPromptField.focus(), 250);
     }
+
     function closePromptDrawer() {
       dom.drawer.classList.remove('open'); dom.backdrop.classList.remove('open');
       dom.drawer.setAttribute('aria-hidden', 'true');
     }
-    byId('openPromptButton').addEventListener('click', openPromptDrawer);
-    byId('closePromptButton').addEventListener('click', closePromptDrawer);
-    dom.backdrop.addEventListener('click', closePromptDrawer);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePromptDrawer(); });
 
-    /* ---------- Upload ---------- */
-    function formatFileSize(bytes) {
-      return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(0) + ' KB' : (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    /** Liest eine Textdatei (TXT, MD oder HTML) und ersetzt den Inhalt der zusätzlichen Anweisungen vollständig. Die Datei wird nicht angezeigt. */
+    async function importInstructionsFromFile(file) {
+      clearInstructionError();
+      const isText = /^text\/(plain|html|markdown)$/.test(file.type) || /\.(txt|md|html?)$/i.test(file.name);
+      if (!isText) { showInstructionError('Bitte wähle eine Textdatei (TXT, MD oder HTML).'); return; }
+      if (file.size > 200 * 1024) { showInstructionError('Die Textdatei ist zu groß (maximal 200 KB).'); return; }
+      let text = await file.text();
+      if (/\.html?$/i.test(file.name) || file.type === 'text/html') {
+        const parsed = new DOMParser().parseFromString(text, 'text/html');
+        parsed.querySelectorAll('script, style').forEach((node) => node.remove());
+        text = parsed.body ? parsed.body.textContent : '';
+      }
+      text = text.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+      if (!text) { showInstructionError('Die Textdatei enthält keinen Text.'); return; }
+      const box = byId('additionalInstructions');
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      const button = byId('instructionFileButton');
+      button.textContent = '✓';
+      button.classList.add('is-done');
+      setTimeout(() => { button.textContent = 'Aus Textdatei übernehmen'; button.classList.remove('is-done'); }, 1600);
     }
-    function showError(msg) {
-      dom.errorMessage.textContent = msg;
-      dom.errorMessage.classList.remove('hidden');
-    }
-    function clearError() { dom.errorMessage.classList.add('hidden'); }
-    /** Fingerabdruck dessen, was eine Analyse bestimmt: Datei, Modell, System-Prompt (Module, Zusatzanweisungen, Datenschutz) und Fundamentaldaten. */
-    function createAnalysisSignature() {
-      return JSON.stringify([buildFilesKey(uploadedFiles), dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null, marketStatusData ? marketStatusData.fetchedAt : null, depotData ? depotData.key : null]);
-    }
-    /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand; der Analyse-Button ist nach einer Analyse grau, bis sich die Auswahl ändert. */
-    function updateAnalyzeControls() {
-      const anyModule = moduleCheckboxes.some((c) => c.checked);
-      const isAnalysisCompleted = completedAnalysisSignature !== null && completedAnalysisSignature === createAnalysisSignature();
-      const detailMissing = moduleCheckboxes.some((c) => c.dataset.module === 'modul_6' && c.checked) && !dom.extra.value.trim();
-      dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFiles.length && anyModule) || detailMissing;
-      dom.analyzeButton.classList.toggle('is-completed', isAnalysisCompleted && !isBusy);
-      dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Ändere Module, Modell oder Anweisungen, um erneut zu analysieren.' : '';
-      // Nur ohne Datei gesperrt; das laufende Laden blockiert der Klick-Handler selbst
-      dom.fundamentalsButton.disabled = !uploadedFiles.length;
-      if (!isBusy) dom.analyzeButton.textContent = 'Depot analysieren';
-    }
-    /** Prüft eine hochgeladene Datei, übernimmt sie und startet bei PDFs automatisch den Fundamentaldaten-Abruf. */
+
+    // ======================================================================
+    // Upload und Dateien
+    // ======================================================================
+
     /** Nimmt eine oder mehrere Dateien an, prüft Typ, Größe und Gesamtlimit und ergänzt die Liste. */
     function acceptFiles(incoming) {
       clearError();
@@ -1261,12 +1329,14 @@ body.scroll-locked { overflow: hidden; }
       updateAnalyzeControls();
       refreshDepotButton();
       const needsLoad = added.some(isLoadableFile);
-      const fundamentalsLoad = needsLoad ? startFundamentalsLoad() : Promise.resolve();
+      if (needsLoad) startFundamentalsLoad();
     }
+
     /** Fundamentaldaten lassen sich aus PDFs und Bildern lesen. */
     function isLoadableFile(f) {
       return f.type === 'application/pdf' || f.type.startsWith('image/');
     }
+
     /** Zeichnet die Dateiliste; solange Dateien da sind, ersetzt sie das Upload-Feld und zeigt das Plus-Feld. */
     function renderFileList() {
       const hasFiles = uploadedFiles.length > 0;
@@ -1298,6 +1368,7 @@ body.scroll-locked { overflow: hidden; }
         dom.fileList.appendChild(row);
       });
     }
+
     /** Entfernt eine Datei. Die Fundamentaldaten gelten für die ganze Gruppe und werden deshalb neu geladen. */
     function removeFileAt(index) {
       const removedFile = uploadedFiles[index];
@@ -1315,47 +1386,46 @@ body.scroll-locked { overflow: hidden; }
       const hasPending = uploadedFiles.some((f) => isLoadableFile(f) && !(fundamentals && fundamentals.fileKeys.includes(buildFileKey(f))));
       if (hasPending) startFundamentalsLoad();
     }
-    dom.dropzone.addEventListener('click', () => dom.fileInput.click());
-    dom.dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dom.fileInput.click(); } });
-    dom.fileInput.addEventListener('change', () => { acceptFiles(dom.fileInput.files); dom.fileInput.value = ''; });
-    dom.addFileButton.addEventListener('click', () => dom.fileInput.click());
-        ['dragenter', 'dragover'].forEach((ev) => dom.dropzone.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzone.classList.add('drag'); }));
-    ['dragleave', 'drop'].forEach((ev) => dom.dropzone.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzone.classList.remove('drag'); }));
-    dom.dropzone.addEventListener('drop', (e) => acceptFiles(e.dataTransfer.files));
 
-    /* ---------- Analyse ---------- */
-    /** Liest eine Datei als Base64-String (ohne Data-URL-Präfix). */
-    function readFileAsBase64(f) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = () => reject(new Error('Die Datei konnte nicht gelesen werden.'));
-        reader.readAsDataURL(f);
-      });
-    }
-    /** Sendet eine Anfrage; bricht sie durch eine Pause im Hintergrund ab, wird sie nach der Rückkehr einmal erneut gesendet. */
-    async function fetchWithResume(url, options) {
+    /** Textstring eines PDFs mit Textebene; null bei Fotos, Scans oder unlesbarem PDF. */
+    async function readPdfText(f) {
+      if (f.type !== 'application/pdf' || !window.pdfjsLib) return null;
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       try {
-        return await fetch(url, options);
-      } catch (err) {
-        if (!(err instanceof TypeError)) throw err;
-        setStatusText('Verbindung unterbrochen. Wird nach Rückkehr erneut gesendet …');
-        await new Promise((resolve) => {
-          if (!document.hidden) resolve();
-          else document.addEventListener('visibilitychange', resolve, { once: true });
-        });
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        try {
-          return await fetch(url, options);
-        } catch (retryErr) {
-          throw new Error('Die Verbindung wurde unterbrochen. Bitte die Analyse erneut starten.');
+        const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+        let text = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const content = await (await pdf.getPage(i)).getTextContent();
+          text += content.items.map((it) => it.str).join(' ') + '\n';
         }
+        return text.replace(/\s/g, '').length >= MIN_PDF_TEXT_LENGTH ? text : null;
+      } catch (err) {
+        return null;
       }
     }
-    function setStatusText(t) {
-      const s = byId('btnStatus'); if (s) s.textContent = t;
-      dom.loadingStatusText.textContent = t;
+
+    // ======================================================================
+    // Analyse und Ergebnis
+    // ======================================================================
+
+    /** Fingerabdruck dessen, was eine Analyse bestimmt: Datei, Modell, System-Prompt (Module, Zusatzanweisungen, Datenschutz) und Fundamentaldaten. */
+    function createAnalysisSignature() {
+      return JSON.stringify([buildFilesKey(uploadedFiles), dom.model.value, dom.systemPromptField.value, fundamentals ? fundamentals.fetchedAt : null, marketStatusData ? marketStatusData.fetchedAt : null, depotData ? depotData.key : null]);
     }
+
+    /** Aktiviert/deaktiviert Analyse- und Fundamentaldaten-Button je nach Zustand; der Analyse-Button ist nach einer Analyse grau, bis sich die Auswahl ändert. */
+    function updateAnalyzeControls() {
+      const anyModule = moduleCheckboxes.some((c) => c.checked);
+      const isAnalysisCompleted = completedAnalysisSignature !== null && completedAnalysisSignature === createAnalysisSignature();
+      const detailMissing = moduleCheckboxes.some((c) => c.dataset.module === 'modul_6' && c.checked) && !dom.extra.value.trim();
+      dom.analyzeButton.disabled = isBusy || isAnalysisCompleted || !(uploadedFiles.length && anyModule) || detailMissing;
+      dom.analyzeButton.classList.toggle('is-completed', isAnalysisCompleted && !isBusy);
+      dom.analyzeButton.title = isAnalysisCompleted && !isBusy ? 'Analyse abgeschlossen. Ändere Module, Modell oder Anweisungen, um erneut zu analysieren.' : '';
+      // Nur ohne Datei gesperrt; das laufende Laden blockiert der Klick-Handler selbst
+      dom.fundamentalsButton.disabled = !uploadedFiles.length;
+      if (!isBusy) dom.analyzeButton.textContent = 'Depot analysieren';
+    }
+
     /** Schaltet den Analyse-Ladezustand (Spinner, Statusmeldungen, Overlay im Ergebnisbereich). */
     function setAnalysisBusy(on, opts = {}) {
       const overlay = opts.overlay !== false;
@@ -1378,10 +1448,12 @@ body.scroll-locked { overflow: hidden; }
       }
       updateAnalyzeControls();
     }
+
     // Auf kleinen Bildschirmen liegt das Ergebnis unter den Einstellungen: beim Start und Ende der Analyse dorthin scrollen
     function scrollResultIntoView() {
       if (window.matchMedia?.('(max-width: 1000px)').matches) byId('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+
     /** Zeigt nach Fehlern wieder das letzte Ergebnis oder den Leerzustand. */
     function restoreResultView() {
       const hasResult = Boolean(analysisMarkdown);
@@ -1389,1023 +1461,6 @@ body.scroll-locked { overflow: hidden; }
       dom.resultActionButtons.classList.toggle('hidden', !hasResult);
       dom.emptyState.classList.toggle('hidden', hasResult);
     }
-
-    /* ---------- Fundamentaldaten ---------- */
-    const MISSING_TEXT = 'k. A.';
-    const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
-    /** Formatiert eine Zahl im deutschen Format; „–“ bei fehlenden Werten. */
-    /* ---------- Marktstatus: Fear & Greed, VIX, US-Rendite, S&P 500 ---------- */
-    const MARKET_SIGNAL_LABELS = {
-      EXTREME_FEAR: { text: 'Extreme Angst', hint: 'Antizyklische Einstiege prüfen', cssClass: 'is-fear' },
-      EXTREME_GREED: { text: 'Extreme Gier', hint: 'Markt überhitzt, Vorsicht bei Neueinstiegen', cssClass: 'is-greed' },
-      NEUTRAL: { text: 'Neutral', hint: 'Fokus auf Fundamentaldaten und Einzeltitel', cssClass: 'is-neutral' },
-      UNKNOWN: { text: 'Unbekannt', hint: 'Keine Marktdaten verfügbar', cssClass: 'is-unknown' },
-    };
-    const CNN_RATING_LABELS = { 'extreme fear': 'Extreme Angst', fear: 'Angst', neutral: 'Neutral', greed: 'Gier', 'extreme greed': 'Extreme Gier' };
-
-    /** Baut die Zeilen der Marktstatus-Tabelle: [Indikator, aktueller Wert, Vorwoche/Vergleich, Einordnung]. */
-    function buildMarketRows(data) {
-      const fng = data.fearAndGreed || {};
-      const vix = data.vix || {};
-      const us10y = data.us10y || {};
-      const sp500 = data.sp500 || {};
-      const fngRating = fng.rating ? CNN_RATING_LABELS[fng.rating.toLowerCase()] || fng.rating : null;
-      const fngClass = fng.score == null ? '–' : fng.score <= 25 ? 'Antizyklische Chance prüfen' : fng.score >= 75 ? 'Überhitzt, Vorsicht' : 'Ausgeglichen';
-      const vixClass = vix.price == null ? '–' : vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig, Vorsicht' : 'Normal';
-      const fedError = (data.errors || []).find((e) => e.startsWith('Fed-Leitzins:'));
-    const ecbError = (data.errors || []).find((e) => e.startsWith('EZB-Einlagesatz:'));
-    const spChange = sp500.price != null && sp500.fiveDaysAgo ? ((sp500.price - sp500.fiveDaysAgo) / sp500.fiveDaysAgo) * 100 : null;
-      return [
-        ['Fear & Greed Index', fng.score == null ? '–' : formatNumber(fng.score, 1) + (fngRating ? ' · ' + fngRating : ''), formatNumber(fng.previousWeek, 1), fngClass],
-        ['VIX (Volatilität)', vix.price == null ? '–' : formatNumber(vix.price) + ' · ' + (vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig' : 'Normal'), formatNumber(vix.fiveDaysAgo), vixClass],
-        ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
-        ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : 'nicht abrufbar', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : (fedError ? fedError.replace('Fed-Leitzins: ', '') : 'Quelle prüfen')],
-        ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : 'nicht abrufbar', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : (ecbError ? ecbError.replace('EZB-Einlagesatz: ', '') : 'Quelle prüfen')],
-        ['S&P 500', formatNumber(sp500.price, 0), formatNumber(sp500.fiveDaysAgo, 0), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
-      ];
-    }
-
-    /** Gemeinsame Farbskala für wertabhängige Farben: t = 0 maximal Rot (#D20000), t = 1 maximal Grün (#038901), dazwischen Orange, Gelb und Hellgrün. */
-    function valueScaleColor(t) {
-      const stops = [
-        [0, [0xD2, 0x00, 0x00]], [0.3, [0xFF, 0x54, 0x01]], [0.5, [0xFD, 0xCF, 0x00]],
-        [0.75, [0x73, 0xD6, 0x45]], [0.87, [0x3C, 0xB3, 0x4B]], [1, [0x03, 0x89, 0x01]],
-      ];
-      const v = Math.max(0, Math.min(1, t));
-      for (let i = 1; i < stops.length; i++) {
-        if (v <= stops[i][0]) {
-          const [t0, c0] = stops[i - 1];
-          const [t1, c1] = stops[i];
-          const k = (v - t0) / (t1 - t0);
-          return 'rgb(' + c0.map((c, j) => Math.round(c + (c1[j] - c) * k)).join(', ') + ')';
-        }
-      }
-      return 'rgb(3, 137, 1)';
-    }
-/** Stufenlose Farbe für den Fear & Greed Score: 0 = Rot (Hue 0), 50 = Gelb, 100 = Grün (Hue 120). */
-    function fearGreedColor(score) {
-      return valueScaleColor(score / 100);
-    }
-/** Stufenlose Farbe für den VIX: ab 12 grün, ab 35 tiefrot (hohe Schwankung = schlecht). */
-    function vixColor(price) {
-      return valueScaleColor(1 - (price - 12) / (35 - 12));
-    }
-    /** Liefert die Farbe für eine Zelle der Marktstatus-Tabelle (Fear & Greed und VIX inkl. Vorwoche), sonst null. */
-    function markerColorFor(data, rowIndex, index) {
-      if (index !== 1 && index !== 2) return null;
-      if (rowIndex === 0) {
-        const value = index === 1 ? data.fearAndGreed?.score : data.fearAndGreed?.previousWeek;
-        return typeof value === 'number' ? fearGreedColor(value) : null;
-      }
-      if (rowIndex === 1) {
-        const value = index === 1 ? data.vix?.price : data.vix?.fiveDaysAgo;
-        return typeof value === 'number' ? vixColor(value) : null;
-      }
-      return null;
-    }
-    /** Zeichnet Gesamtsignal, Tabelle und Quellenhinweis in den Marktstatus-Bereich. */
-    function renderMarketStatus(data) {
-      const box = byId('marktstatus');
-      box.textContent = '';
-      const signal = MARKET_SIGNAL_LABELS[data.signal] || MARKET_SIGNAL_LABELS.UNKNOWN;
-      const badge = document.createElement('div');
-      badge.className = 'marktstatus-signal ' + signal.cssClass;
-      badge.textContent = 'Gesamtsignal: ' + signal.text + ' · ' + signal.hint;
-
-      const table = document.createElement('table');
-      table.className = 'marktstatus-table';
-      const headerRow = document.createElement('tr');
-      ['Indikator', 'Aktueller Wert', 'Vorwoche', 'Einordnung'].forEach((label, index) => {
-        const th = document.createElement('th');
-        th.textContent = label;
-        if (index === 1 || index === 2) th.className = 'num';
-        headerRow.appendChild(th);
-      });
-      const thead = document.createElement('thead');
-      thead.appendChild(headerRow);
-      const tbody = document.createElement('tbody');
-      buildMarketRows(data).forEach((cells, rowIndex) => {
-        const tr = document.createElement('tr');
-        cells.forEach((text, index) => {
-          const td = document.createElement('td');
-          td.textContent = text;
-          const markerColor = markerColorFor(data, rowIndex, index);
-          if (markerColor) {
-            td.style.color = markerColor;
-            td.style.fontWeight = '700';
-          }
-          if (index === 1 || index === 2) td.className = 'num';
-          tr.appendChild(td);
-        });
-        tbody.appendChild(tr);
-      });
-      table.append(thead, tbody);
-      const scroll = document.createElement('div');
-      scroll.className = 'table-wrap';
-      scroll.appendChild(table);
-
-      box.append(badge, scroll);
-      if (data.errors && data.errors.length) {
-        const notice = document.createElement('p');
-        notice.className = 'marktstatus-hint';
-        notice.textContent = 'Nicht abrufbar: ' + data.errors.join('; ');
-        box.appendChild(notice);
-      }
-      box.classList.remove('hidden');
-    }
-
-    /** Speicher für die zuletzt geladenen Marktdaten (nur im Arbeitsspeicher, wie die Fundamentaldaten). */
-    let marketStatusData = null;
-    /** Depotdaten aus dem Dokument (Tabelle), nur im Arbeitsspeicher; key = Dateien, für die sie gelten. */
-    let depotData = null;
-    let isDepotBusy = false;
-    /** Verlauf der Rückfragen zur aktuellen Analyse (nur im Arbeitsspeicher). */
-    let chatHistory = [];
-    let isChatBusy = false;
-    /** Setzt Beschriftung und Farbe des Marktstatus-Buttons je nach Ladezustand. */
-    function refreshMarketStatusButton() {
-      const button = byId('marktstatusButton');
-      button.classList.toggle('ready', Boolean(marketStatusData));
-      button.textContent = 'Marktdaten';
-    }
-    /** Öffnet das Marktstatus-Fenster, wenn Daten vorliegen, sonst lädt es die Daten. */
-    function onMarketStatusButtonClick() {
-      if (marketStatusData) byId('marktstatusDialog').showModal();
-      else loadMarketStatus();
-    }
-    /** Lädt den Marktstatus über /api/market und zeigt ihn an; Fehler erscheinen als Hinweis, ohne die App zu stören. */
-    /** Liest eine Textdatei (TXT, MD oder HTML) und hängt ihren Text an die zusätzlichen Anweisungen an. Die Datei wird nicht angezeigt. */
-    /** Zeigt eine Fehlermeldung direkt unter dem Textfeld der zusätzlichen Anweisungen. */
-    function showInstructionError(message) {
-      const box = byId('instructionError');
-      box.textContent = message;
-      box.classList.remove('hidden');
-    }
-    function clearInstructionError() {
-      byId('instructionError').classList.add('hidden');
-    }
-    /** Liest eine Textdatei (TXT, MD oder HTML) und ersetzt den Inhalt der zusätzlichen Anweisungen vollständig. Die Datei wird nicht angezeigt. */
-    async function importInstructionsFromFile(file) {
-      clearInstructionError();
-      const isText = /^text\/(plain|html|markdown)$/.test(file.type) || /\.(txt|md|html?)$/i.test(file.name);
-      if (!isText) { showInstructionError('Bitte wähle eine Textdatei (TXT, MD oder HTML).'); return; }
-      if (file.size > 200 * 1024) { showInstructionError('Die Textdatei ist zu groß (maximal 200 KB).'); return; }
-      let text = await file.text();
-      if (/\.html?$/i.test(file.name) || file.type === 'text/html') {
-        const parsed = new DOMParser().parseFromString(text, 'text/html');
-        parsed.querySelectorAll('script, style').forEach((node) => node.remove());
-        text = parsed.body ? parsed.body.textContent : '';
-      }
-      text = text.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
-      if (!text) { showInstructionError('Die Textdatei enthält keinen Text.'); return; }
-      const box = byId('additionalInstructions');
-      box.value = text;
-      box.dispatchEvent(new Event('input'));
-      const button = byId('instructionFileButton');
-      button.textContent = '✓';
-      button.classList.add('is-done');
-      setTimeout(() => { button.textContent = 'Aus Textdatei übernehmen'; button.classList.remove('is-done'); }, 1600);
-    }
-    async function loadMarketStatus() {
-      const button = byId('marktstatusButton');
-      button.disabled = true;
-      button.textContent = 'Lade Marktdaten …';
-      try {
-        const response = await fetch('/api/market');
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Fehler ' + response.status);
-        renderMarketStatus(data);
-        marketStatusData = data;
-        refreshMarketStatusButton();
-      } catch (err) {
-        showError('Marktstatus konnte nicht geladen werden: ' + err.message);
-        refreshMarketStatusButton();
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    function formatNumber(v, d = 2) {
-      return typeof v === 'number' ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
-    }
-    /** Große Zahlen lesbar: 2,45 Mrd. / 1,20 Bio.; mit Währung, wenn angegeben. Fehlende Werte ergeben null. */
-    function formatCompact(v, currency) {
-      if (!isNumber(v)) return null;
-      const abs = Math.abs(v);
-      const [divisor, unit] = abs >= 1e12 ? [1e12, ' Bio.'] : abs >= 1e9 ? [1e9, ' Mrd.'] : abs >= 1e6 ? [1e6, ' Mio.'] : [1, ''];
-      const text = divisor === 1 ? formatNumber(v, Number.isInteger(v) ? 0 : 2) : formatNumber(v / divisor, 2) + unit;
-      return text + (currency ? ' ' + currency : '');
-    }
-    const formatDecimal = (v, digits = 2) => (isNumber(v) ? formatNumber(v, digits) : null);
-    /** Dezimalbruch (0,245) als Prozent (24,5 %). */
-    const formatPercentFraction = (v, digits = 1) => (isNumber(v) ? formatNumber(v * 100, digits) + ' %' : null);
-    /** Wert, der bereits in Prozent vorliegt (z. B. Dividendenrendite 1,25). */
-    const formatPercentPoints = (v, digits = 1) => (isNumber(v) ? formatNumber(v, digits) + ' %' : null);
-    const formatDate = (epochSeconds) => (isNumber(epochSeconds) ? new Date(epochSeconds * 1000).toLocaleDateString('de-DE') : null);
-    const joinPair = (first, second) => (first === null && second === null ? null : (first ?? MISSING_TEXT) + ' / ' + (second ?? MISSING_TEXT));
-
-    const SECURITY_TYPE_LABELS = { EQUITY: 'Aktie', ETF: 'ETF', MUTUALFUND: 'Fonds' };
-    const RECOMMENDATION_LABELS = { strong_buy: 'Strong Buy', buy: 'Buy', hold: 'Hold', underperform: 'Sell', sell: 'Sell' };
-    const RECOMMENDATION_RANK = { strong_buy: 1, buy: 2, hold: 3, underperform: 4, sell: 5 };
-    const isLoaded = (d) => d.status === 'ok';
-    const getSecurityName = (d) => (isLoaded(d) ? (d.name || d.symbol || d.isin) : d.isin);
-    const getSecuritySubline = (d) => (isLoaded(d) ? [d.symbol, SECURITY_TYPE_LABELS[d.quoteType] || d.quoteType].filter(Boolean).join(' · ') : (d.status === 'not_found' ? 'nicht gefunden' : 'Fehler: ' + (d.error || 'unbekannt')));
-    const KEY_METRIC_FIELDS = ['currentPrice', 'trailingPE', 'forwardPE', 'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow', 'targetMeanPrice', 'recommendationKey',
-      'sector', 'pegRatio', 'priceToBook', 'revenueGrowth', 'operatingMargins', 'profitMargins', 'returnOnEquity', 'debtToEquity', 'payoutRatio'];
-    const hasNoKeyMetrics = (d) => isLoaded(d) && KEY_METRIC_FIELDS.every((k) => d[k] === null || d[k] === undefined);
-    /** Liefert die anzeigbaren Zeilen (ohne Werte ohne Treffer). */
-    const getVisibleFundamentals = () => fundamentals.data.filter((d) => d.status !== 'not_found' && !hasNoKeyMetrics(d));
-
-    // Darstellung je Art von Kennzahl: liefert den Anzeigetext oder null (fehlender Wert)
-    const VALUE_FORMATTERS = {
-      money: (v, d) => (isNumber(v) ? formatNumber(v) + (d.currency ? ' ' + d.currency : '') : null),
-      bigMoney: (v, d) => formatCompact(v, d.currency),
-      compact: (v) => formatCompact(v, null),
-      ratio: (v) => formatDecimal(v, 2),
-      percent: (v) => formatPercentFraction(v, 1),
-      percentPoints: (v) => formatPercentPoints(v, 1),
-      integer: (v) => (isNumber(v) ? formatNumber(v, 0) : null),
-      date: (v) => formatDate(v),
-      recommendation: (v) => (v ? (RECOMMENDATION_LABELS[v] || String(v).replace(/_/g, ' ')) : null),
-    };
-    /** Baut eine Tabellenspalte für ein Feld; sort = Sortierwert, text = Anzeigetext (null = fehlt). */
-/** Schriftfarbe für eine Kursveränderung in Prozent: stufenlos von dunkelrot (-10 % und darunter) über Dunkelgelb (0 %) bis dunkelgrün (+10 % und darüber). */
-    function changeColor(percent) {
-      return valueScaleColor((percent + 10) / 20);
-    }
-    /** Minimalistisches Balkendiagramm (5 Balken, ohne Beschriftung): GJ -2, GJ -1, letztes GJ, letzte 12 Monate, Folgejahr. */
-    function makeSparkColumn(key, label, source) {
-      const valuesOf = (d) => {
-        const hist = (source === 'revenue' ? d.revenueHistory : d.ebitHistory) || [];
-        const back = (n) => (hist[hist.length - 1 - n] && typeof hist[hist.length - 1 - n].value === 'number' ? hist[hist.length - 1 - n].value : null);
-        const isRevenue = source === 'revenue';
-        return [
-          back(2), back(1), back(0),
-          isRevenue && typeof d.totalRevenue === 'number' ? d.totalRevenue : null,
-          isRevenue && typeof d.revenueEstimateNextYear === 'number' ? d.revenueEstimateNextYear : null,
-        ];
-      };
-      return {
-        key, label, num: false,
-        sort: (d) => { const v = valuesOf(d).filter((x) => x !== null); return v.length ? v[v.length - 1] : null; },
-        text: (d) => (valuesOf(d).some((x) => x !== null) ? '' : null),
-        render: (td, row) => {
-          const values = valuesOf(row);
-          const max = Math.max(...values.map((v) => (v === null ? 0 : Math.abs(v))), 0);
-          const ns = 'http://www.w3.org/2000/svg';
-          const svg = document.createElementNS(ns, 'svg');
-          svg.setAttribute('viewBox', '0 0 66 56');
-          svg.setAttribute('width', '66');
-          svg.setAttribute('height', '56');
-          svg.setAttribute('role', 'img');
-          svg.setAttribute('aria-label', label);
-          values.forEach((v, i) => {
-            if (v === null || max === 0) return;
-            const h = Math.max(1, (Math.abs(v) / max) * 52);
-            const rect = document.createElementNS(ns, 'rect');
-            rect.setAttribute('x', String(i * 14));
-            rect.setAttribute('y', String(56 - h));
-            rect.setAttribute('width', '10');
-            rect.setAttribute('height', String(h));
-            rect.setAttribute('rx', '2');
-            rect.setAttribute('fill', v < 0 ? '#DC2626' : i === 3 ? '#2563EB' : i === 4 ? '#CBD5E1' : '#94A3B8');
-            svg.appendChild(rect);
-          });
-          td.classList.add('spark-cell');
-          td.appendChild(svg);
-        },
-      };
-    }
-    /** Spalte für eine Kursveränderung: Vorzeichen, zwei Nachkommastellen und Farbe nach changeColor. */
-    function makeChangeColumn(key, label) {
-      return {
-        key, label, num: true,
-        sort: (d) => (isNumber(d[key]) ? d[key] : null),
-        text: (d) => (isLoaded(d) && isNumber(d[key]) ? (d[key] > 0 ? '+' : '') + formatNumber(d[key], 2) + ' %' : null),
-        color: (d) => (isLoaded(d) && isNumber(d[key]) ? changeColor(d[key]) : null),
-        background: (d) => (isLoaded(d) && isNumber(d[key]) ? '#FFFFFF' : null),
-      };
-    }
-    function makeFieldColumn(key, label, kind) {
-      return {
-        key, label, num: kind !== 'recommendation',
-        sort: (d) => (kind === 'recommendation' ? (RECOMMENDATION_RANK[d[key]] ?? null) : (isNumber(d[key]) ? d[key] : null)),
-        text: (d) => (isLoaded(d) ? VALUE_FORMATTERS[kind](d[key], d) : null),
-      };
-    }
-    // ---- Spalten der Fundamentaldaten: eine Tabelle, nach Kategorien gegliedert (jede Kategorie hat eine eigene Farbe) ----
-    /** Eintrag einer Jahresreihe (0 = letztes Geschäftsjahr, 1 = Vorjahr, …); null, wenn nicht vorhanden. */
-    const getSeriesEntry = (d, seriesKey, offsetFromEnd) => (isLoaded(d) && Array.isArray(d[seriesKey]) ? d[seriesKey][d[seriesKey].length - 1 - offsetFromEnd] || null : null);
-    /** Spalte für einen Wert aus einer Jahresreihe (Umsatz oder EBIT) mit Geschäftsjahr als zweiter Zeile. */
-    function makeHistoryColumn(seriesKey, offsetFromEnd, label) {
-      const entryOf = (d) => getSeriesEntry(d, seriesKey, offsetFromEnd);
-      return {
-        key: seriesKey + offsetFromEnd, label, num: true,
-        sort: (d) => { const entry = entryOf(d); return entry && isNumber(entry.value) ? entry.value : null; },
-        text: (d) => { const entry = entryOf(d); return entry && isNumber(entry.value) ? formatCompact(entry.value, d.currency) : null; },
-        render: (td, d, text) => {
-          td.textContent = text;
-          const entry = entryOf(d);
-          if (entry && entry.year) { const year = document.createElement('div'); year.className = 'fundamentals-sub'; year.textContent = 'GJ ' + entry.year; td.append(year); }
-        },
-      };
-    }
-    /** Durchschnittliches Wachstum pro Jahr aus einer Jahresreihe (plus optionaler Schätzung fürs Folgejahr); null bei zu wenig Daten. */
-    function computeAnnualGrowth(series, estimate) {
-      const values = (Array.isArray(series) ? series.map((entry) => entry.value) : []).filter(isNumber);
-      if (isNumber(estimate)) values.push(estimate);
-      if (values.length < 2) return null;
-      const first = values[0], last = values[values.length - 1], periods = values.length - 1;
-      return first > 0 && last > 0 ? Math.pow(last / first, 1 / periods) - 1 : (last - first) / Math.abs(first || 1) / periods;
-    }
-    const STEADY_GROWTH_LIMIT = 0.015; // unter 1,5 % pro Jahr gilt der Verlauf als stetig
-    const DEGREES_PER_PERCENT = 3;     // je 1 % Wachstum pro Jahr neigt sich der Pfeil um 3°
-    const MAX_ARROW_ANGLE = 75;        // steilster Pfeil
-    const getArrowAngle = (growth) => (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 0 : Math.max(-MAX_ARROW_ANGLE, Math.min(MAX_ARROW_ANGLE, growth * 100 * DEGREES_PER_PERCENT)));
-    const describeTrend = (growth) => (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 'stetig' : growth > 0 ? 'steigt' : 'sinkt') + ' (' + (growth > 0 ? '+' : '') + formatPercentFraction(growth, 1) + ' p. a.)';
-    /** Zeichnet einen Pfeil: waagerecht = stetig, je steiler nach oben, desto stärker das Wachstum. */
-    function renderTrendArrow(td, growth, text) {
-      const wrapper = document.createElement('span');
-      wrapper.className = 'trend-arrow ' + (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 'is-steady' : growth > 0 ? 'is-up' : 'is-down');
-      wrapper.title = text;
-      const svgNamespace = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(svgNamespace, 'svg');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.style.transform = 'rotate(' + (-getArrowAngle(growth)) + 'deg)';
-      const path = document.createElementNS(svgNamespace, 'path');
-      [['d', 'M3 12h16M13 5l7 7-7 7'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2.4], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']].forEach(([name, value]) => path.setAttribute(name, value));
-      svg.appendChild(path);
-      const label = document.createElement('span');
-      label.textContent = text;
-      wrapper.append(svg, label);
-      td.appendChild(wrapper);
-    }
-    /** Spalte mit Trendpfeil; Grundlage ist eine Jahresreihe, optional plus Schätzung fürs Folgejahr. */
-    function makeTrendColumn(key, label, seriesKey, estimateKey) {
-      const growthOf = (d) => (isLoaded(d) ? computeAnnualGrowth(d[seriesKey], estimateKey ? d[estimateKey] : null) : null);
-      return {
-        key, label, num: false,
-        sort: (d) => growthOf(d),
-        text: (d) => { const growth = growthOf(d); return growth === null ? null : describeTrend(growth); },
-        render: (td, d, text) => renderTrendArrow(td, growthOf(d), text),
-      };
-    }
-    const fieldText = (kind, field) => (d) => (isLoaded(d) ? VALUE_FORMATTERS[kind](d[field], d) : null);
-
-    const FUNDAMENTALS_CATEGORIES = [
-      { title: 'Stammdaten', columns: [
-        { key: 'name', label: 'Unternehmen', sort: (d) => String(getSecurityName(d)).toLowerCase(), text: getSecurityName },
-        { key: 'isin', label: 'ISIN', sort: (d) => d.isin, text: (d) => d.isin },
-        { key: 'sector', label: 'Sektor / Branche', sort: (d) => (isLoaded(d) && d.sector ? String(d.sector).toLowerCase() : null), text: (d) => (isLoaded(d) ? ([d.sector, d.industry].filter(Boolean).join(' · ') || null) : null) },
-      ] },
-      { title: 'Kurs & Handel', columns: [
-        makeFieldColumn('currentPrice', 'Kurs', 'money'), makeFieldColumn('marketCap', 'Marktkapitalisierung', 'bigMoney'),
-        makeFieldColumn('previousClose', 'Vortagesschluss', 'money'), makeFieldColumn('open', 'Eröffnung', 'money'),
-        makeFieldColumn('dayLow', 'Tagestief', 'money'), makeFieldColumn('dayHigh', 'Tageshoch', 'money'),
-        makeFieldColumn('fiftyTwoWeekLow', 'Tief 52 Wochen', 'money'), makeFieldColumn('fiftyTwoWeekHigh', 'Hoch 52 Wochen', 'money'),
-        { key: 'range', label: '52-Wochen-Spanne', num: true, sort: (d) => (isNumber(d.fiftyTwoWeekHigh) ? d.fiftyTwoWeekHigh : null),
-          text: (d) => (isLoaded(d) && isNumber(d.fiftyTwoWeekLow) && isNumber(d.fiftyTwoWeekHigh) ? formatNumber(d.fiftyTwoWeekLow) + ' – ' + formatNumber(d.fiftyTwoWeekHigh) : null),
-          render: (td, d) => renderPriceRange(td, { low: d.fiftyTwoWeekLow, high: d.fiftyTwoWeekHigh, price: d.currentPrice, priceLabel: 'Kurs' }) },
-        makeFieldColumn('fiftyDayAverage', '50-Tage-Schnitt', 'money'), makeFieldColumn('twoHundredDayAverage', '200-Tage-Schnitt', 'money'),
-        makeFieldColumn('regularMarketVolume', 'Handelsvolumen', 'compact'), makeFieldColumn('averageVolume', 'Ø Handelsvolumen', 'compact'),
-        makeFieldColumn('beta', 'Beta', 'ratio'),
-      ] },
-      { title: 'Bewertung', columns: [
-        { key: 'pe', label: 'KGV hist. / erw.', num: true, sort: (d) => (isNumber(d.trailingPE) ? d.trailingPE : null), text: (d) => (isLoaded(d) ? joinPair(formatDecimal(d.trailingPE, 1), formatDecimal(d.forwardPE, 1)) : null) },
-        makeFieldColumn('pegRatio', 'PEG-Ratio', 'ratio'), makeFieldColumn('priceToBook', 'KBV', 'ratio'),
-        makeFieldColumn('enterpriseValue', 'Unternehmenswert (EV)', 'bigMoney'), makeFieldColumn('priceToSalesTrailing12Months', 'KUV (12 Monate)', 'ratio'),
-        makeFieldColumn('enterpriseToRevenue', 'EV / Umsatz', 'ratio'), makeFieldColumn('enterpriseToEbitda', 'EV / EBITDA', 'ratio'),
-      ] },
-      { title: 'Wachstum & Profitabilität', columns: [
-        makeFieldColumn('revenueGrowth', 'Umsatzwachstum (YoY)', 'percent'), makeFieldColumn('earningsGrowth', 'Gewinnwachstum', 'percent'),
-        makeFieldColumn('grossMargins', 'Bruttomarge', 'percent'), makeFieldColumn('operatingMargins', 'Operative Marge', 'percent'),
-        makeFieldColumn('profitMargins', 'Nettogewinnmarge', 'percent'), makeFieldColumn('returnOnEquity', 'Eigenkapitalrendite (ROE)', 'percent'),
-        makeFieldColumn('returnOnAssets', 'Gesamtkapitalrendite (ROA)', 'percent'),
-      ] },
-      { title: 'Bilanz, Cashflow & Gewinn', columns: [
-        makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'), makeFieldColumn('revenuePerShare', 'Umsatz je Aktie', 'money'),
-        makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'), makeFieldColumn('netIncomeToCommon', 'Nettogewinn', 'bigMoney'),
-        makeFieldColumn('trailingEps', 'EPS (hist.)', 'money'), makeFieldColumn('forwardEps', 'EPS (erw.)', 'money'),
-        makeFieldColumn('totalCash', 'Liquide Mittel', 'bigMoney'), makeFieldColumn('totalDebt', 'Gesamtschulden', 'bigMoney'),
-        makeFieldColumn('debtToEquity', 'Verschuldung (D/E)', 'percentPoints'), makeFieldColumn('currentRatio', 'Current Ratio', 'ratio'),
-        makeFieldColumn('quickRatio', 'Quick Ratio', 'ratio'), makeFieldColumn('freeCashflow', 'Free Cashflow', 'bigMoney'),
-        makeFieldColumn('operatingCashflow', 'Operativer Cashflow', 'bigMoney'),
-      ] },
-      { title: 'Umsatz & EBIT Historie', columns: [
-        makeHistoryColumn('revenueHistory', 2, 'Umsatz (GJ −2)'), makeHistoryColumn('revenueHistory', 1, 'Umsatz (GJ −1)'), makeHistoryColumn('revenueHistory', 0, 'Umsatz (letztes GJ)'),
-        makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'),
-        makeFieldColumn('revenueEstimateNextYear', 'Umsatz Schätzung Folgejahr (Ø)', 'bigMoney'),
-        makeSparkColumn('revenueSpark', 'Umsatz-Verlauf', 'revenue'),
-        makeTrendColumn('revenueTrend', 'Umsatz-Trend', 'revenueHistory', 'revenueEstimateNextYear'),
-        makeHistoryColumn('ebitHistory', 2, 'EBIT (GJ −2)'), makeHistoryColumn('ebitHistory', 1, 'EBIT (GJ −1)'), makeHistoryColumn('ebitHistory', 0, 'EBIT (letztes GJ)'),
-        makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'),
-        makeSparkColumn('ebitSpark', 'EBIT-Verlauf', 'ebit'),
-        makeTrendColumn('ebitTrend', 'EBIT-Trend', 'ebitHistory', null),
-      ] },
-      { title: 'Dividende & Aktionäre', columns: [
-        { key: 'yield', label: 'Div.-Rendite / Payout', num: true, sort: (d) => (isNumber(d.dividendYield) ? d.dividendYield : null), text: (d) => (isLoaded(d) ? joinPair(formatPercentPoints(d.dividendYield, 2), formatPercentFraction(d.payoutRatio, 1)) : null) },
-        makeFieldColumn('dividendRate', 'Dividende je Aktie (Jahr)', 'money'), makeFieldColumn('trailingAnnualDividendRate', 'Dividende (12 Monate)', 'money'),
-        makeFieldColumn('exDividendDate', 'Ex-Dividenden-Tag', 'date'), makeFieldColumn('sharesOutstanding', 'Aktien im Umlauf', 'compact'),
-        makeFieldColumn('floatShares', 'Streubesitz (Aktien)', 'compact'), makeFieldColumn('heldPercentInsiders', 'Anteil Insider', 'percent'),
-        makeFieldColumn('heldPercentInstitutions', 'Anteil Institutionen', 'percent'), makeFieldColumn('shortRatio', 'Short Ratio', 'ratio'),
-        makeFieldColumn('shortPercentOfFloat', 'Short-Anteil am Streubesitz', 'percent'),
-      ] },
-      { title: 'Analysten & Termine', columns: [
-        makeFieldColumn('targetLowPrice', 'Kursziel niedrig', 'money'), makeFieldColumn('targetMeanPrice', 'Kursziel Ø', 'money'), makeFieldColumn('targetHighPrice', 'Kursziel hoch', 'money'),
-        { key: 'targetRange', label: 'Kurs im Kursziel-Korridor', num: true,
-          sort: (d) => (isNumber(d.targetMeanPrice) && isNumber(d.currentPrice) && d.currentPrice > 0 ? d.targetMeanPrice / d.currentPrice - 1 : null),
-          text: (d) => (isLoaded(d) && isNumber(d.targetLowPrice) && isNumber(d.targetHighPrice) ? 'Kursziel ' + formatNumber(d.targetLowPrice) + ' – ' + formatNumber(d.targetHighPrice) : null),
-          render: (td, d) => renderPriceRange(td, { low: d.targetLowPrice, high: d.targetHighPrice, price: d.currentPrice, priceLabel: 'Kurs', mark: d.targetMeanPrice, markLabel: 'Ø Kursziel' }) },
-        makeFieldColumn('recommendationKey', 'Konsens', 'recommendation'), makeFieldColumn('numberOfAnalystOpinions', 'Anzahl Analysten', 'integer'), makeFieldColumn('earningsDate', 'Nächste Zahlen', 'date'),
-      ] },
-      { title: 'Chartverlauf', columns: [
-        makeChangeColumn('priceChange1d', 'Tag'), makeChangeColumn('priceChange1w', 'Woche'), makeChangeColumn('priceChange1m', 'Monat'),
-        makeChangeColumn('priceChange3m', '3 Monate'), makeChangeColumn('priceChange1y', 'Jahr'), makeChangeColumn('priceChange3y', '3 Jahre'),
-      ] },
-    ];
-    // Flache Spaltenliste; jede Spalte kennt ihre Kategorie (für Farbe und Trennlinie)
-    const FUNDAMENTALS_COLUMNS = FUNDAMENTALS_CATEGORIES.flatMap((category, categoryIndex) => category.columns.map((column, index) => ({ ...column, categoryIndex, isCategoryStart: index === 0 })));
-    const fundamentalsSort = { key: 'name', dir: 1 }; // Standard: nach Unternehmen
-    /** Liefert die sichtbaren Zeilen in der aktuell gewählten Sortierung. */
-    function getSortedFundamentals() {
-      const col = FUNDAMENTALS_COLUMNS.find((c) => c.key === fundamentalsSort.key) || FUNDAMENTALS_COLUMNS[0];
-      return getVisibleFundamentals().sort((a, b) => {
-        const va = col.sort(a), vb = col.sort(b);
-        if (va === null && vb === null) return getSecurityName(a).localeCompare(getSecurityName(b), 'de');
-        if (va === null) return 1;   // leere Werte immer ans Ende
-        if (vb === null) return -1;
-        const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'de');
-        return c !== 0 ? c * fundamentalsSort.dir : getSecurityName(a).localeCompare(getSecurityName(b), 'de');
-      });
-    }
-    let isFundamentalsBusy = false;
-    let fundamentalsRunId = 0;
-    /** Setzt Beschriftung und Farbe des Fundamentaldaten-Buttons („laden“ bzw. „anzeigen“). */
-    function updateFundamentalsButton() {
-      if (isFundamentalsBusy) return;
-      const ready = Boolean(fundamentals);
-      dom.fundamentalsButton.classList.toggle('ready', ready);
-      dom.fundamentalsButton.textContent = 'Fundamentaldaten';
-    }
-    /** Baut die zwei Kopfzeilen: Kategorien (farbig, über mehrere Spalten) und sortierbare Spaltenköpfe. */
-    function renderFundamentalsHeader() {
-      dom.fundamentalsCategoryRow.textContent = '';
-      dom.fundamentalsHeaderRow.textContent = '';
-      const createSortableHeader = (c) => {
-        const th = document.createElement('th');
-        th.className = 'sortable cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '');
-        th.style.background = 'color-mix(in srgb, ' + FUNDAMENTALS_CATEGORY_COLORS[c.categoryIndex][0] + ' 75%, white)';
-        th.tabIndex = 0;
-        const active = c.key === fundamentalsSort.key;
-        th.setAttribute('aria-sort', active ? (fundamentalsSort.dir > 0 ? 'ascending' : 'descending') : 'none');
-        th.textContent = c.label + (active ? (fundamentalsSort.dir > 0 ? ' ▲' : ' ▼') : '');
-        const toggle = () => {
-          // Horizontale Position merken, damit das Sortieren die Tabelle nicht verschiebt
-          const scroller = document.querySelector('#fundamentalsDialog .fundamentals-scroll');
-          const scrollLeft = scroller ? scroller.scrollLeft : 0;
-          if (fundamentalsSort.key === c.key) fundamentalsSort.dir *= -1; else { fundamentalsSort.key = c.key; fundamentalsSort.dir = 1; }
-          renderFundamentals();
-          if (scroller) scroller.scrollLeft = scrollLeft;
-        };
-        // Klick nicht fokussieren: der Browser würde die Kopfzelle sonst in den Blick scrollen
-        th.addEventListener('mousedown', (e) => e.preventDefault());
-        th.addEventListener('click', toggle);
-        th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
-        return th;
-      };
-      // Erste Spalte: eine Kopfzelle über beide Zeilen, ohne Kategorie, links fixiert
-      const firstColumnHead = createSortableHeader(FUNDAMENTALS_COLUMNS[0]);
-      firstColumnHead.rowSpan = 2;
-      firstColumnHead.classList.add('first-column-head');
-      dom.fundamentalsCategoryRow.appendChild(firstColumnHead);
-      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
-        const span = index === 0 ? category.columns.length - 1 : category.columns.length;
-        if (span < 1) return;
-        const th = document.createElement('th');
-        th.colSpan = span;
-        th.className = 'category-head cat-' + index;
-        th.textContent = category.title;
-        dom.fundamentalsCategoryRow.appendChild(th);
-      });
-      FUNDAMENTALS_COLUMNS.slice(1).forEach((c) => dom.fundamentalsHeaderRow.appendChild(createSortableHeader(c)));
-      renderFundamentalsJumpBar();
-    }
-    /** Scrollt den Fundamentalbereich horizontal zum Anfang einer Kategorie; die linke Wertspalte bleibt dabei stehen. */
-    function scrollToFundamentalsCategory(categoryIndex) {
-      const container = document.querySelector('#fundamentalsDialog .fundamentals-scroll');
-      const target = byId('fundamentalsCategoryRow').querySelector('th.cat-' + categoryIndex);
-      const firstColumn = byId('fundamentalsHeaderRow').firstElementChild;
-      if (!container || !target) return;
-      const offset = target.getBoundingClientRect().left - container.getBoundingClientRect().left + container.scrollLeft;
-      container.scrollTo({ left: Math.max(0, offset - (firstColumn ? firstColumn.offsetWidth : 0)), behavior: 'smooth' });
-    }
-    /** Baut oberhalb der Tabelle einen Button je Kategorie, die in der Tabelle vorkommt. */
-    function renderFundamentalsJumpBar() {
-      const bar = byId('fundamentalsJumpBar');
-      const categoryRow = byId('fundamentalsCategoryRow');
-      bar.textContent = '';
-      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
-        if (!categoryRow.querySelector('th.cat-' + index)) return;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'jump-button';
-        button.textContent = category.title;
-        const [headerColor, bodyColor] = FUNDAMENTALS_CATEGORY_COLORS[index];
-        button.style.background = headerColor;
-        button.style.borderColor = headerColor;
-        button.addEventListener('click', () => {
-          scrollToFundamentalsCategory(index);
-        });
-        bar.appendChild(button);
-      });
-    }
-
-    /** Zeigt einen Balken von low bis high mit Marker für den Kurs (optional mit Strich für einen Zielwert wie das Ø-Kursziel). */
-    function renderPriceRange(cell, { low, high, price, priceLabel, mark, markLabel }) {
-      if (!(isNumber(low) && isNumber(high) && isNumber(price) && high > low)) { cell.textContent = MISSING_TEXT; cell.classList.add('is-missing'); return; }
-      const toPosition = (value) => Math.min(100, Math.max(0, ((value - low) / (high - low)) * 100));
-      const isOutside = price < low || price > high;
-      const track = document.createElement('div');
-      track.className = 'range-track';
-      track.title = priceLabel + ' ' + formatNumber(price) + (isOutside ? (price < low ? ' liegt unter dem Bereich' : ' liegt über dem Bereich') : ' liegt bei ' + Math.round(toPosition(price)) + ' % des Bereichs');
-      if (isNumber(mark)) {
-        const tick = document.createElement('span');
-        tick.className = 'range-mark';
-        tick.style.left = toPosition(mark) + '%';
-        tick.title = markLabel + ' ' + formatNumber(mark);
-        track.appendChild(tick);
-      }
-      const marker = document.createElement('span');
-      marker.className = 'range-marker' + (isOutside ? ' is-outside' : '');
-      marker.style.left = toPosition(price) + '%';
-      track.appendChild(marker);
-      const labels = document.createElement('div');
-      labels.className = 'range-labels';
-      const lowLabel = document.createElement('span'); lowLabel.textContent = formatNumber(low);
-      const highLabel = document.createElement('span'); highLabel.textContent = formatNumber(high);
-      labels.append(lowLabel, highLabel);
-      cell.classList.add('range-cell');
-      cell.append(track, labels);
-    }
-    /** Füllt eine Tabellenzelle; fehlende Werte erscheinen dezent als „k. A.“. */
-    function fillFundamentalsCell(td, column, row) {
-      const text = column.text(row);
-      td.classList.add('cat-' + column.categoryIndex);
-      if (column.isCategoryStart) td.classList.add('cat-start');
-      if (column.num) td.classList.add('num');
-      if (text === null) { td.textContent = MISSING_TEXT; td.classList.add('is-missing'); }
-      else if (column.render) column.render(td, row, text);
-      else td.textContent = text;
-      if (text !== null && column.background && column.background(row)) td.style.background = column.background(row);
-      if (text !== null && column.color && column.color(row)) td.style.color = column.color(row);
-      const sortValue = column.sort(row);
-      if (typeof sortValue === 'number') td.dataset.sort = String(sortValue); else if (column.num || column.key === 'recommendationKey') td.dataset.sort = '';
-    }
-    /** Zelle mit Name und zweiter Zeile (Symbol · Typ). */
-    function fillSecurityCell(td, row) {
-      const name = document.createElement('div');
-      name.className = 'fundamentals-name';
-      name.textContent = getSecurityName(row);
-      name.title = name.textContent;
-      const sub = document.createElement('div');
-      sub.className = 'fundamentals-sub';
-      sub.textContent = getSecuritySubline(row);
-      if (row.status === 'ok' && row.symbol) {
-        const link = document.createElement('a');
-        link.className = 'fundamentals-link';
-        link.href = 'https://de.finance.yahoo.com/quote/' + encodeURIComponent(row.symbol);
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.title = 'Auf Yahoo Finance öffnen';
-        link.append(name, sub);
-        td.appendChild(link);
-      } else {
-        td.append(name, sub);
-      }
-    }
-    /** Zeichnet Kopfzeilen, Zusammenfassung und alle Zeilen der Fundamentaldaten neu (alles in einer Tabellenzeile pro Wert). */
-    function renderFundamentals() {
-      const f = fundamentals;
-      updateFundamentalsButton();
-      updateAnalyzeControls();
-      dom.fundamentalsTableBody.textContent = '';
-      if (!f) return;
-      renderFundamentalsHeader();
-      const vis = getVisibleFundamentals();
-      const removed = (f.removed || 0) + (f.data.length - vis.length);
-      const date = new Date(f.fetchedAt);
-      getSortedFundamentals().forEach((d) => {
-        const tr = document.createElement('tr');
-        FUNDAMENTALS_COLUMNS.forEach((c, i) => {
-          const td = document.createElement('td');
-          if (i === 0) { fillSecurityCell(td, d); td.classList.add('cat-' + c.categoryIndex, 'cat-start'); } else fillFundamentalsCell(td, c, d);
-          tr.appendChild(td);
-        });
-        dom.fundamentalsTableBody.appendChild(tr);
-      });
-      makeIsinsCopyable(dom.fundamentalsTableBody);
-    }
-    /** Baut die Fundamentaldaten-Tabelle als HTML-Text für den Export (inklusive Kategorie-Kopfzeile). */
-    function buildFundamentalsTableHtml(rows) {
-      const firstColumn = FUNDAMENTALS_COLUMNS[0];
-      const firstHead = '<th rowspan="2" class="cat-' + firstColumn.categoryIndex + '">' + escapeHtml(firstColumn.label) + '</th>';
-      const categoryHead = FUNDAMENTALS_CATEGORIES.map((category, index) => {
-        const span = index === 0 ? category.columns.length - 1 : category.columns.length;
-        return span < 1 ? '' : '<th colspan="' + span + '" class="category-head cat-' + index + '">' + escapeHtml(category.title) + '</th>';
-      }).join('');
-      const head = FUNDAMENTALS_COLUMNS.slice(1).map((c) => '<th class="cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '') + '">' + escapeHtml(c.label) + '</th>').join('');
-      const body = rows.map((d) => '<tr>' + FUNDAMENTALS_COLUMNS.map((c, i) => {
-        const text = c.text(d);
-        const sortValue = c.sort(d);
-        const classes = ['cat-' + c.categoryIndex].concat(c.isCategoryStart ? ['cat-start'] : [], c.num ? ['num'] : [], text === null ? ['is-missing'] : []).join(' ');
-        const inner = i === 0 ? '<strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small>' : escapeHtml(text ?? MISSING_TEXT);
-        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + ((c.background && c.background(d)) || (c.color && c.color(d)) ? ' style="' + (c.background && c.background(d) ? 'background:' + c.background(d) + ';' : '') + (c.color && c.color(d) ? 'color:' + c.color(d) : '') + '"' : '') + '>' + inner + '</td>';
-      }).join('') + '</tr>').join('');
-      return '<div class="table-scroll"><table class="fundamentals-export"><thead><tr>' + firstHead + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
-    }
-    /** Exportiert die komplette Fundamentaldaten-Tabelle (aktuelle Sortierung) als eigenständige HTML-Datei. */
-    function exportFundamentalsAsHtml() {
-      if (!fundamentals) return;
-      const date = new Date(fundamentals.fetchedAt);
-      const meta = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
-      downloadHtmlFile('asset-analyzer-fundamentaldaten-' + todayIsoDate() + '.html', buildStandaloneHtml('Asset Analyzer – Fundamentaldaten', meta, buildFundamentalsTableHtml(getSortedFundamentals())));
-    }
-    dom.fundamentalsExportButton.addEventListener('click', exportFundamentalsAsHtml);
-    dom.confirmWithoutFundamentalsButton.addEventListener('click', () => dom.missingFundamentalsDialog.close('ok'));
-    dom.cancelAnalysisButton.addEventListener('click', () => dom.missingFundamentalsDialog.close('cancel'));
-
-    /** Sendet eine Anfrage an /api/fundamentals und wirft verständliche Fehler. */
-
-    async function postToFundamentalsApi(body) {
-      let res;
-      try {
-        res = await fetch('/api/fundamentals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      } catch {
-        throw new Error('Netzwerkfehler beim Abruf der Fundamentaldaten.');
-      }
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 404 && !data.error) throw new Error('Fehler 404: Der Endpoint /api/fundamentals wurde nicht gefunden. Liegt die Datei als api/fundamentals.js im Projekt-Root und wurde neu deployt?');
-      if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' beim Laden der Fundamentaldaten.');
-      return data;
-    }
-    const splitIntoChunks = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
-
-    /** Ablauf: ISINs lesen → zu Symbolen zuordnen → Kennzahlen getrennt für ETFs, Fonds und Aktien laden → speichern. */
-
-    async function fetchFundamentalsForFile(statusFn, run) {
-      if (!uploadedFiles.length) throw new Error('Bitte lade zuerst ein Dokument hoch.');
-      const stop = () => Object.assign(new Error('abgebrochen'), { silent: true });
-      const aborted = () => run !== fundamentalsRunId;
-      // Nur Dateien, die noch nicht ausgewertet wurden
-      const processedKeys = new Set(fundamentals ? fundamentals.fileKeys : []);
-      const pendingFiles = uploadedFiles.filter((f) => !processedKeys.has(buildFileKey(f)));
-      if (pendingFiles.length === 0) { renderFundamentals(); return; }
-      const isinsByFile = { ...(fundamentals ? fundamentals.isinsByFile : {}) };
-      const checkedIsins = new Set(fundamentals ? fundamentals.checkedIsins : []);
-      const isinSet = new Set();
-      let firstError = null;
-      statusFn('Lese ISINs aus PDF …');
-      for (let i = 0; i < pendingFiles.length; i++) {
-        const file = pendingFiles[i];
-        const label = '';
-        try {
-          const found = await extractIsinsFromPdf(file, (text) => statusFn(text + label));
-          isinsByFile[buildFileKey(file)] = found;
-          found.forEach((isin) => isinSet.add(isin));
-        } catch (err) {
-          isinsByFile[buildFileKey(file)] = [];
-          if (!firstError) firstError = err;
-        }
-        if (aborted()) throw stop();
-      }
-      const pendingKeys = pendingFiles.map(buildFileKey);
-      if (isinSet.size === 0 && !fundamentals) throw firstError || new Error('Im Dokument wurden keine ISINs gefunden.');
-      // Nur ISINs, die noch nicht abgefragt wurden
-      const newIsins = [...isinSet].filter((isin) => !checkedIsins.has(isin));
-      if (newIsins.length === 0) {
-        fundamentals = { ...fundamentals, fileKeys: [...processedKeys, ...pendingKeys], isinsByFile, checkedIsins: [...checkedIsins] };
-        renderFundamentals();
-        return;
-      }
-      const isins = newIsins;
-      if (aborted()) throw stop();
-      // Schritt 1: ISINs in Yahoo-Symbole auflösen (liefert auch ETF oder Aktie)
-      statusFn('Ordne ' + isins.length + ' ISINs zu …');
-      const resolved = [];
-      for (const part of splitIntoChunks(isins, RESOLVE_CHUNK_SIZE)) {
-        resolved.push(...(await postToFundamentalsApi({ mode: 'resolve', isins: part })).data);
-        if (aborted()) throw stop();
-      }
-
-      // Nur Aktien, ETFs und Fonds; alle anderen Typen (Anleihen, Krypto, …) werden übersprungen
-      const SUPPORTED = ['EQUITY', 'ETF', 'MUTUALFUND'];
-      const found = resolved.filter((r) => r.status === 'ok');
-      const supported = found.filter((r) => SUPPORTED.includes(r.quoteType));
-      const skippedSet = new Set(found.filter((r) => !SUPPORTED.includes(r.quoteType)).map((r) => r.isin));
-      const results = new Map(resolved.filter((r) => r.status !== 'ok').map((r) => [r.isin, r]));
-      let fetchedAt = new Date().toISOString();
-      let rateLimited = false;
-      let lastError = '';
-
-      // Schritt 2: getrennte Anfragen für ETFs, Fonds und Aktien
-      const groups = [['ETF', supported.filter((r) => r.quoteType === 'ETF')], ['Fonds', supported.filter((r) => r.quoteType === 'MUTUALFUND')], ['Aktien', supported.filter((r) => r.quoteType === 'EQUITY')]];
-      for (const [label, list] of groups) {
-        const parts = splitIntoChunks(list, DETAILS_CHUNK_SIZE);
-        for (let i = 0; i < parts.length; i++) {
-          if (rateLimited) { parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: 'Yahoo-Rate-Limit' })); continue; }
-          statusFn('Lade ' + label + '-Daten für ' + list.length + ' Werte …');
-          try {
-            const data = await postToFundamentalsApi({ mode: 'details', items: parts[i].map(({ isin, symbol, name, quoteType }) => ({ isin, symbol, name, quoteType })) });
-            fetchedAt = data.fetchedAt || fetchedAt;
-            data.data.forEach((d) => results.set(d.isin, d));
-          } catch (err) {
-            lastError = err.message;
-            const limited = /Rate-Limit/i.test(err.message);
-            if (limited) rateLimited = true;
-            parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: limited ? 'Yahoo-Rate-Limit' : 'Abruf fehlgeschlagen' }));
-          }
-          if (aborted()) throw stop();
-        }
-      }
-
-      const all = isins.filter((i) => !skippedSet.has(i)).map((i) => results.get(i) || { isin: i, status: 'error', error: 'keine Antwort' });
-      // Werte, zu denen nichts gefunden wurde, werden gelöscht
-      const data = all.filter((d) => d.status !== 'not_found' && !hasNoKeyMetrics(d));
-      const removed = all.length - data.length;
-      const previous = fundamentals || { data: [], skipped: 0, removed: 0 };
-      const merged = [...previous.data, ...data];
-      if (!merged.some(isLoaded)) {
-        throw new Error(lastError || (skippedSet.size && !supported.length ? 'Im Dokument wurden keine Aktien, ETFs oder Fonds erkannt.' : 'Zu keinem Wert wurden Fundamentaldaten gefunden.'));
-      }
-      fundamentals = {
-        fetchedAt,
-        fileKeys: [...processedKeys, ...pendingKeys],
-        isinsByFile,
-        checkedIsins: [...checkedIsins, ...newIsins],
-        data: merged,
-        skipped: previous.skipped + skippedSet.size,
-        removed: previous.removed + removed,
-      };
-            renderFundamentals();
-      const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
-      if (limited) showError(limited + ' Werte konnten wegen des Yahoo-Rate-Limits nicht geladen werden. Bitte versuche es später erneut.');
-    }
-    /** Setzt Farbe und Sperre des Depot-Buttons; Daten gelten nur für die aktuell hochgeladenen Dateien. */
-    function refreshDepotButton() {
-      const button = byId('depotButton');
-      const current = Boolean(depotData && depotData.key === buildFilesKey(uploadedFiles));
-      button.classList.toggle('ready', current);
-      button.disabled = isDepotBusy || !uploadedFiles.length;
-      if (!isDepotBusy) button.textContent = 'Depotdaten';
-    }
-    let depotTimer = null;
-    /** Zeigt beim Lesen der Depotdaten die verstrichene Zeit im Button. */
-    function setDepotBusy(on) {
-      isDepotBusy = on;
-      clearInterval(depotTimer);
-      if (on) {
-        const started = Date.now();
-        const label = () => {
-          const seconds = Math.floor((Date.now() - started) / 1000);
-          byId('depotButton').innerHTML = '<span class="spinner"></span><span>Lese Depot … ' + seconds + ' s</span>';
-        };
-        label();
-        depotTimer = setInterval(label, 1000);
-      }
-      refreshDepotButton();
-    }
-    /** Textstring eines PDFs mit Textebene; null bei Fotos, Scans oder unlesbarem PDF. */
-    async function readPdfText(f) {
-      if (f.type !== 'application/pdf' || !window.pdfjsLib) return null;
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      try {
-        const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
-        let text = '';
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const content = await (await pdf.getPage(i)).getTextContent();
-          text += content.items.map((it) => it.str).join(' ') + '\n';
-        }
-        return text.replace(/\s/g, '').length >= MIN_PDF_TEXT_LENGTH ? text : null;
-      } catch (err) {
-        return null;
-      }
-    }
-    /** Liest die Depotpositionen aus allen Dateien (ein Gemini-Aufruf); das Ergebnis wird zwischengespeichert. */
-    async function fetchDepotData() {
-      const key = buildFilesKey(uploadedFiles);
-      if (depotData && depotData.key === key) return depotData;
-      // Lesbare PDFs: nur der Textstring; Fotos und Scans: die Datei selbst
-      const items = await Promise.all(uploadedFiles.map(async (f) => {
-        const text = await readPdfText(f);
-        return text ? { text } : { fileBase64: await readFileAsBase64(f), mimeType: f.type };
-      }));
-      const res = await fetchWithResume('/api/holdings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Die Depotdaten konnten nicht gelesen werden.');
-      if (buildFilesKey(uploadedFiles) !== key) throw new Error('Die Dateien haben sich geändert. Bitte erneut versuchen.');
-      depotData = { key, holdings: data.holdings || [], currency: data.currency || null, fetchedAt: data.fetchedAt };
-      refreshDepotButton();
-      return depotData;
-    }
-    /** Startet das Lesen der Depotdaten (nach Upload oder Klick); Fehler erscheinen unter dem Upload-Fenster. */
-    async function loadDepotData() {
-      if (!uploadedFiles.length) return;
-      setDepotBusy(true);
-      try {
-        await fetchDepotData();
-      } catch (err) {
-        showError(err.message || 'Die Depotdaten konnten nicht gelesen werden.');
-      } finally {
-        setDepotBusy(false);
-        renderDepotTable();
-      }
-    }
-    /** Aktuelle Sortierung der Depot-Tabelle (Spalte und Richtung). */
-    let depotSort = { key: null, dir: 1 };
-    /** Liefert die Positionen in der gewählten Sortierung; fehlende Werte stehen immer am Ende. */
-    function sortedDepotHoldings() {
-      const list = [...depotData.holdings];
-      if (!depotSort.key) return list;
-      const key = depotSort.key;
-      return list.sort((a, b) => {
-        const av = a[key];
-        const bv = b[key];
-        if (av === null || av === undefined) return 1;
-        if (bv === null || bv === undefined) return -1;
-        const cmp = typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv), 'de', { numeric: true, sensitivity: 'base' });
-        return cmp * depotSort.dir;
-      });
-    }
-    /** Markiert die aktive Sortierspalte mit einem Pfeil. */
-    function updateDepotHeaders() {
-      byId('depotDialog').querySelectorAll('th.sortable').forEach((th) => {
-        const active = th.dataset.key === depotSort.key;
-        th.textContent = th.dataset.label + (active ? (depotSort.dir > 0 ? ' ▲' : ' ▼') : '');
-        th.setAttribute('aria-sort', active ? (depotSort.dir > 0 ? 'ascending' : 'descending') : 'none');
-      });
-    }
-    /** Füllt die Depot-Tabelle mit den gelesenen Positionen; Summe steht in der Zeile der Positionsanzahl. */
-    function renderDepotTable() {
-      const body = byId('depotTableBody');
-      body.textContent = '';
-      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return;
-      const suffix = depotData.currency ? ' ' + depotData.currency : '';
-      // Beträge bei aktivem „Beträge ausblenden“ als verdecktes Feld, Klick zeigt den Wert
-      const amountText = (text) => (dom.hideAmounts.checked ? createMaskedValue(text) : text);
-      sortedDepotHoldings().forEach((h) => {
-        const row = document.createElement('tr');
-        const cells = [
-          [h.name, ''],
-          [h.isin || 'k. A.', ''],
-          [h.quantity === null ? 'k. A.' : formatNumber(h.quantity, Number.isInteger(h.quantity) ? 0 : 4), 'num'],
-          [h.pricePerUnit === null ? 'k. A.' : amountText(formatNumber(h.pricePerUnit, 2) + suffix), 'num'],
-          [h.value === null ? 'k. A.' : amountText(formatNumber(h.value, 2) + suffix), 'num'],
-        ];
-        cells.forEach(([text, cls]) => {
-          const td = document.createElement('td');
-          if (text instanceof Node) td.appendChild(text); else td.textContent = text;
-          if (cls) td.className = cls;
-          row.appendChild(td);
-        });
-        body.appendChild(row);
-      });
-      const values = depotData.holdings.map((h) => h.value).filter((v) => v !== null);
-      const total = values.reduce((sum, v) => sum + v, 0);
-      const missing = depotData.holdings.length - values.length;
-      const sub = byId('depotSub');
-      sub.textContent = depotData.holdings.length + ' Positionen · Summe ';
-      const sumText = formatNumber(total, 2) + suffix;
-      sub.appendChild(dom.hideAmounts.checked ? createMaskedValue(sumText) : document.createTextNode(sumText));
-      if (missing) sub.appendChild(document.createTextNode(' (ohne ' + missing + ' ohne Kurswert)'));
-      updateDepotHeaders();
-    }
-    /** Depotpositionen für die Rückfrage; bei „Beträge ausblenden“ ohne Beträge. */
-    function chatHoldings() {
-      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return [];
-      const hide = dom.hideAmounts.checked;
-      return depotData.holdings.map((h) => ({
-        name: h.name, isin: h.isin, quantity: h.quantity,
-        pricePerUnit: hide ? null : h.pricePerUnit,
-        value: hide ? null : h.value,
-      }));
-    }
-    function appendChatBubble(role, text) {
-      const box = byId('chatMessages');
-      const bubble = document.createElement('div');
-      bubble.className = 'chat-bubble ' + role;
-      bubble.textContent = text;
-      box.appendChild(bubble);
-      box.scrollTop = box.scrollHeight;
-      return bubble;
-    }
-    /** Schickt eine Rückfrage mit dem bisherigen Verlauf, der Analyse und den Depotdaten an Gemini. */
-    async function sendChatMessage(event) {
-      event.preventDefault();
-      const input = byId('chatInput');
-      const question = input.value.trim();
-      if (!question || isChatBusy || !analysisMarkdown) return;
-      input.value = '';
-      chatHistory.push({ role: 'user', text: question });
-      appendChatBubble('user', question);
-      const pending = appendChatBubble('model', '…');
-      isChatBusy = true;
-      byId('chatSend').disabled = true;
-      try {
-        const res = await fetchWithResume('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            messages: chatHistory,
-            analysis: dom.hideAmounts.checked ? maskAmountsInMarkdown(analysisMarkdown) : analysisMarkdown,
-            holdings: chatHoldings(),
-            currency: depotData ? depotData.currency : null,
-            model: dom.model.value,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status);
-        chatHistory.push({ role: 'model', text: data.answer });
-        if (window.marked) {
-          const raw = marked.parse(data.answer, { gfm: true, breaks: true });
-          pending.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
-        } else {
-          pending.textContent = data.answer;
-        }
-        pending.className = 'chat-bubble model';
-      } catch (err) {
-        chatHistory.pop();
-        pending.className = 'chat-bubble error';
-        pending.textContent = err.message || 'Die Rückfrage konnte nicht beantwortet werden.';
-      } finally {
-        isChatBusy = false;
-        byId('chatSend').disabled = false;
-        byId('chatMessages').scrollTop = byId('chatMessages').scrollHeight;
-      }
-    }
-    /** Exportiert die Depot-Tabelle als eigenständige HTML-Datei (Sortierung und Beträge-Ausblendung wie in der Ansicht). */
-    function exportDepotAsHtml() {
-      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return;
-      const suffix = depotData.currency ? ' ' + depotData.currency : '';
-      const amount = (value) => (dom.hideAmounts.checked ? MASK_PLACEHOLDER : escapeHtml(value));
-      const rows = sortedDepotHoldings().map((h) => '<tr>'
-        + '<td>' + escapeHtml(h.name) + '</td>'
-        + '<td>' + escapeHtml(h.isin || 'k. A.') + '</td>'
-        + '<td class="num">' + (h.quantity === null ? 'k. A.' : escapeHtml(formatNumber(h.quantity, Number.isInteger(h.quantity) ? 0 : 4))) + '</td>'
-        + '<td class="num">' + (h.pricePerUnit === null ? 'k. A.' : amount(formatNumber(h.pricePerUnit, 2) + suffix)) + '</td>'
-        + '<td class="num">' + (h.value === null ? 'k. A.' : amount(formatNumber(h.value, 2) + suffix)) + '</td>'
-        + '</tr>').join('');
-      const body = '<table><thead><tr><th>Unternehmen</th><th>ISIN</th><th class="num">Stück</th><th class="num">Kurs pro Stück</th><th class="num">Kurswert</th></tr></thead><tbody>' + rows + '</tbody></table>';
-      const meta = byId('depotSub').textContent;
-      downloadHtmlFile('asset-analyzer-depotdaten-' + todayIsoDate() + '.html', buildStandaloneHtml('Asset Analyzer – Depotdaten', meta, body));
-    }
-    /** Öffnet die Depot-Tabelle, wenn die Daten vorliegen, sonst liest sie das Dokument. */
-    function onDepotButtonClick() {
-      if (depotData && depotData.key === buildFilesKey(uploadedFiles)) {
-        renderDepotTable();
-        byId('depotDialog').showModal();
-      } else {
-        loadDepotData();
-      }
-    }
-    function setFundamentalsButtonBusy(on, text) {
-      isFundamentalsBusy = on;
-      isBusy = on;
-      if (on) dom.fundamentalsButton.innerHTML = '<span class="spinner"></span><span>' + text + '</span>';
-      else updateFundamentalsButton();
-      updateAnalyzeControls();
-    }
-    /** Startet den Fundamentaldaten-Abruf samt Button-Zuständen; ältere, überholte Läufe werden ignoriert. */
-
-    /** Entfernt eine Datei aus den Fundamentaldaten, ohne neu abzurufen: Werte, die nur aus dieser Datei stammen, fallen weg. */
-    function pruneFundamentalsForRemovedFile(key) {
-      const fileKeys = fundamentals.fileKeys.filter((k) => k !== key);
-      if (fileKeys.length === 0) { fundamentals = null; return; }
-      const isinsByFile = { ...fundamentals.isinsByFile };
-      delete isinsByFile[key];
-      const stillUsed = new Set(Object.values(isinsByFile).flat());
-      fundamentals = { ...fundamentals, fileKeys, isinsByFile, data: fundamentals.data.filter((d) => stillUsed.has(d.isin)) };
-    }
-    async function startFundamentalsLoad() {
-      if (!uploadedFiles.length) { showError('Bitte lade zuerst das PDF hoch.'); return; }
-      clearError();
-      const run = ++fundamentalsRunId;
-      setFundamentalsButtonBusy(true, 'Lese ISINs aus PDF …');
-      try { await fetchFundamentalsForFile((t) => { if (run === fundamentalsRunId) setFundamentalsButtonBusy(true, t); }, run); }
-      catch (err) { if (!err.silent) showError(err.message || 'Fundamentaldaten konnten nicht geladen werden.'); }
-      finally { if (run === fundamentalsRunId) setFundamentalsButtonBusy(false); }
-    }
-    dom.fundamentalsButton.addEventListener('click', () => {
-      if (isFundamentalsBusy) return;
-      if (fundamentals) { dom.fundamentalsDialog.showModal(); dom.fundamentalsDialog.querySelector('.fundamentals-dialog-inner').focus(); }
-      else startFundamentalsLoad();
-    });
-    dom.fundamentalsCloseButton.addEventListener('click', () => dom.fundamentalsDialog.close());
-    dom.fundamentalsDialog.addEventListener('click', (e) => { if (e.target === dom.fundamentalsDialog) dom.fundamentalsDialog.close(); });
 
     /** Zeigt in Spalten wie „Depotanteil (%)“ einen schmalen Balken unter dem Wert (nur Werte von 0 bis 100). */
     function addShareBars(root) {
@@ -2430,6 +1485,7 @@ body.scroll-locked { overflow: hidden; }
         });
       });
     }
+
     /** Fasst den Inhalt von Fazit und Handlungsempfehlung in eigene Boxen zusammen (die Überschrift bleibt außerhalb); Aufzählungen der Handlungsempfehlung werden zu nummerierten Listen. */
     function wrapTakeawaySections(root) {
       root.querySelectorAll('h2.takeaway-heading').forEach((heading) => {
@@ -2451,11 +1507,13 @@ body.scroll-locked { overflow: hidden; }
         });
       });
     }
+
     /** Hebt Modul-Überschriften („Modul: …“) sowie „Fazit“ und „Handlungsempfehlung“ optisch hervor. */
     function styleModuleHeadings(root) {
       root.querySelectorAll('h1, h2').forEach((heading) => { if (/^Modul\s*:/i.test(heading.textContent.trim())) heading.classList.add('module-heading'); });
       root.querySelectorAll('h2, h3').forEach((heading) => { if (/^(Fazit|Handlungsempfehlung)/i.test(heading.textContent.trim())) heading.classList.add('takeaway-heading'); });
     }
+
     /** Umschließt Tabellen mit eigenem Scroll-Rahmen, ersetzt Einstufungen durch Badges und zeichnet Anteilsbalken. */
     function enhanceResultTables(root) {
       root.querySelectorAll('table').forEach((table) => {
@@ -2478,7 +1536,54 @@ body.scroll-locked { overflow: hidden; }
       addShareBars(root);
       addDistributionCharts(root);
     }
+
+    /** Wandelt die Bewertungen [[sehr gut]] bis [[sehr schlecht]] der Analyse in farbige Abzeichen um. */
+    function renderRatingBadges() {
+      const walker = document.createTreeWalker(dom.analysisOutput, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) {
+        if (walker.currentNode.nodeValue.includes('[[')) nodes.push(walker.currentNode);
+      }
+      nodes.forEach((node) => {
+        const parts = node.nodeValue.split(/\[\[(sehr gut|gut|neutral|schlecht|sehr schlecht)\]\]/);
+        if (parts.length === 1) return;
+        const fragment = document.createDocumentFragment();
+        parts.forEach((part, i) => {
+          if (i % 2 === 0) {
+            if (part) fragment.appendChild(document.createTextNode(part));
+          } else {
+            const badge = document.createElement('span');
+            badge.className = 'rating-badge rating-' + part.replace(' ', '-');
+            badge.textContent = part;
+            fragment.appendChild(badge);
+          }
+        });
+        node.replaceWith(fragment);
+      });
+    }
+
     /** Zeigt die Analyse als sicheres HTML, verdeckt Beträge (falls aktiv) und macht Tabellen sortierbar. */
+    function renderAnalysis(md) {
+      dom.emptyState.classList.add('hidden');
+      const raw = marked.parse(md, { gfm: true, breaks: false });
+      dom.analysisOutput.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
+      renderProjectionCharts();
+      renderRatingBadges();
+      enhanceResultTables(dom.analysisOutput);
+      styleModuleHeadings(dom.analysisOutput);
+      wrapTakeawaySections(dom.analysisOutput);
+      if (dom.hideAmounts.checked) maskAbsoluteAmounts(dom.analysisOutput);
+      enableTableSorting(dom.analysisOutput);
+      makeIsinsCopyable(dom.analysisOutput);
+      dom.analysisOutput.classList.remove('hidden');
+      dom.resultActionButtons.classList.remove('hidden');
+      scrollResultIntoView();
+    }
+
+    // ======================================================================
+    // Prognose
+    // ======================================================================
+
     /** Rundet eine Obergrenze für die Y-Achse auf 1, 2, 2,5, 5 oder 10 mal eine Zehnerpotenz. */
     function niceAxisMax(value) {
       if (value <= 0) return 1;
@@ -2487,6 +1592,7 @@ body.scroll-locked { overflow: hidden; }
       const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
       return nice * Math.pow(10, exp);
     }
+
     /** Kurze Beschriftung für Achsen, zum Beispiel 2,5 Mio. oder 500 Tsd. */
     function compactAmount(value) {
       const abs = Math.abs(value);
@@ -2494,6 +1600,7 @@ body.scroll-locked { overflow: hidden; }
       if (abs >= 1e3) return formatNumber(value / 1e3, 0) + ' Tsd.';
       return formatNumber(value, 0);
     }
+
     /** Rechnet je Szenario den Verlauf über die Jahre (Zinseszins je Anlageklasse) und zeigt ein interaktives Liniendiagramm. */
     function buildProjectionChart(spec) {
       const maxYears = Math.min(30, Math.max(1, Math.round(Number(spec.years) || 30)));
@@ -2646,30 +1753,7 @@ body.scroll-locked { overflow: hidden; }
       draw();
       return wrap;
     }
-    /** Wandelt die Bewertungen [[sehr gut]] bis [[sehr schlecht]] der Analyse in farbige Abzeichen um. */
-    function renderRatingBadges() {
-      const walker = document.createTreeWalker(dom.analysisOutput, NodeFilter.SHOW_TEXT);
-      const nodes = [];
-      while (walker.nextNode()) {
-        if (walker.currentNode.nodeValue.includes('[[')) nodes.push(walker.currentNode);
-      }
-      nodes.forEach((node) => {
-        const parts = node.nodeValue.split(/\[\[(sehr gut|gut|neutral|schlecht|sehr schlecht)\]\]/);
-        if (parts.length === 1) return;
-        const fragment = document.createDocumentFragment();
-        parts.forEach((part, i) => {
-          if (i % 2 === 0) {
-            if (part) fragment.appendChild(document.createTextNode(part));
-          } else {
-            const badge = document.createElement('span');
-            badge.className = 'rating-badge rating-' + part.replace(' ', '-');
-            badge.textContent = part;
-            fragment.appendChild(badge);
-          }
-        });
-        node.replaceWith(fragment);
-      });
-    }
+
     /** Ersetzt die Prognose-Codeblöcke der Analyse durch Diagramme. */
     function renderProjectionCharts() {
       dom.analysisOutput.querySelectorAll('pre > code.language-prognose').forEach((code) => {
@@ -2686,22 +1770,1059 @@ body.scroll-locked { overflow: hidden; }
         }
       });
     }
-    function renderAnalysis(md) {
-      dom.emptyState.classList.add('hidden');
-      const raw = marked.parse(md, { gfm: true, breaks: false });
-      dom.analysisOutput.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
-      renderProjectionCharts();
-      renderRatingBadges();
-      enhanceResultTables(dom.analysisOutput);
-      styleModuleHeadings(dom.analysisOutput);
-      wrapTakeawaySections(dom.analysisOutput);
-      if (dom.hideAmounts.checked) maskAbsoluteAmounts(dom.analysisOutput);
-      enableTableSorting(dom.analysisOutput);
-      makeIsinsCopyable(dom.analysisOutput);
-      dom.analysisOutput.classList.remove('hidden');
-      dom.resultActionButtons.classList.remove('hidden');
-      scrollResultIntoView();
+
+    // ======================================================================
+    // Chat
+    // ======================================================================
+
+    /** Depotpositionen für die Rückfrage; bei „Beträge ausblenden“ ohne Beträge. */
+    function chatHoldings() {
+      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return [];
+      const hide = dom.hideAmounts.checked;
+      return depotData.holdings.map((h) => ({
+        name: h.name, isin: h.isin, quantity: h.quantity,
+        pricePerUnit: hide ? null : h.pricePerUnit,
+        value: hide ? null : h.value,
+      }));
     }
+
+    function appendChatBubble(role, text) {
+      const box = byId('chatMessages');
+      const bubble = document.createElement('div');
+      bubble.className = 'chat-bubble ' + role;
+      bubble.textContent = text;
+      box.appendChild(bubble);
+      box.scrollTop = box.scrollHeight;
+      return bubble;
+    }
+
+    /** Schickt eine Rückfrage mit dem bisherigen Verlauf, der Analyse und den Depotdaten an Gemini. */
+    async function sendChatMessage(event) {
+      event.preventDefault();
+      const input = byId('chatInput');
+      const question = input.value.trim();
+      if (!question || isChatBusy || !analysisMarkdown) return;
+      input.value = '';
+      chatHistory.push({ role: 'user', text: question });
+      appendChatBubble('user', question);
+      const pending = appendChatBubble('model', '…');
+      isChatBusy = true;
+      byId('chatSend').disabled = true;
+      try {
+        const res = await fetchWithResume('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: chatHistory,
+            analysis: dom.hideAmounts.checked ? maskAmountsInMarkdown(analysisMarkdown) : analysisMarkdown,
+            holdings: chatHoldings(),
+            currency: depotData ? depotData.currency : null,
+            model: dom.model.value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status);
+        chatHistory.push({ role: 'model', text: data.answer });
+        if (window.marked) {
+          const raw = marked.parse(data.answer, { gfm: true, breaks: true });
+          pending.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
+        } else {
+          pending.textContent = data.answer;
+        }
+        pending.className = 'chat-bubble model';
+      } catch (err) {
+        chatHistory.pop();
+        pending.className = 'chat-bubble error';
+        pending.textContent = err.message || 'Die Rückfrage konnte nicht beantwortet werden.';
+      } finally {
+        isChatBusy = false;
+        byId('chatSend').disabled = false;
+        byId('chatMessages').scrollTop = byId('chatMessages').scrollHeight;
+      }
+    }
+
+    // ======================================================================
+    // Depotdaten
+    // ======================================================================
+
+    /** Setzt Farbe und Sperre des Depot-Buttons; Daten gelten nur für die aktuell hochgeladenen Dateien. */
+    function refreshDepotButton() {
+      const button = byId('depotButton');
+      const current = Boolean(depotData && depotData.key === buildFilesKey(uploadedFiles));
+      button.classList.toggle('ready', current);
+      button.disabled = isDepotBusy || !uploadedFiles.length;
+      if (!isDepotBusy) button.textContent = 'Depotdaten';
+    }
+
+    /** Zeigt beim Lesen der Depotdaten die verstrichene Zeit im Button. */
+    function setDepotBusy(on) {
+      isDepotBusy = on;
+      clearInterval(depotTimer);
+      if (on) {
+        const started = Date.now();
+        const label = () => {
+          const seconds = Math.floor((Date.now() - started) / 1000);
+          byId('depotButton').innerHTML = '<span class="spinner"></span><span>Lese Depot … ' + seconds + ' s</span>';
+        };
+        label();
+        depotTimer = setInterval(label, 1000);
+      }
+      refreshDepotButton();
+    }
+
+    /** Liest die Depotpositionen aus allen Dateien (ein Gemini-Aufruf); das Ergebnis wird zwischengespeichert. */
+    async function fetchDepotData() {
+      const key = buildFilesKey(uploadedFiles);
+      if (depotData && depotData.key === key) return depotData;
+      // Lesbare PDFs: nur der Textstring; Fotos und Scans: die Datei selbst
+      const items = await Promise.all(uploadedFiles.map(async (f) => {
+        const text = await readPdfText(f);
+        return text ? { text } : { fileBase64: await readFileAsBase64(f), mimeType: f.type };
+      }));
+      const res = await fetchWithResume('/api/holdings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Die Depotdaten konnten nicht gelesen werden.');
+      if (buildFilesKey(uploadedFiles) !== key) throw new Error('Die Dateien haben sich geändert. Bitte erneut versuchen.');
+      depotData = { key, holdings: data.holdings || [], currency: data.currency || null, fetchedAt: data.fetchedAt };
+      refreshDepotButton();
+      return depotData;
+    }
+
+    /** Startet das Lesen der Depotdaten (nach Upload oder Klick); Fehler erscheinen unter dem Upload-Fenster. */
+    async function loadDepotData() {
+      if (!uploadedFiles.length) return;
+      setDepotBusy(true);
+      try {
+        await fetchDepotData();
+      } catch (err) {
+        showError(err.message || 'Die Depotdaten konnten nicht gelesen werden.');
+      } finally {
+        setDepotBusy(false);
+        renderDepotTable();
+      }
+    }
+
+    /** Liefert die Positionen in der gewählten Sortierung; fehlende Werte stehen immer am Ende. */
+    function sortedDepotHoldings() {
+      const list = [...depotData.holdings];
+      if (!depotSort.key) return list;
+      const key = depotSort.key;
+      return list.sort((a, b) => {
+        const av = a[key];
+        const bv = b[key];
+        if (av === null || av === undefined) return 1;
+        if (bv === null || bv === undefined) return -1;
+        const cmp = typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv), 'de', { numeric: true, sensitivity: 'base' });
+        return cmp * depotSort.dir;
+      });
+    }
+
+    /** Markiert die aktive Sortierspalte mit einem Pfeil. */
+    function updateDepotHeaders() {
+      byId('depotDialog').querySelectorAll('th.sortable').forEach((th) => {
+        const active = th.dataset.key === depotSort.key;
+        th.textContent = th.dataset.label + (active ? (depotSort.dir > 0 ? ' ▲' : ' ▼') : '');
+        th.setAttribute('aria-sort', active ? (depotSort.dir > 0 ? 'ascending' : 'descending') : 'none');
+      });
+    }
+
+    /** Füllt die Depot-Tabelle mit den gelesenen Positionen; Summe steht in der Zeile der Positionsanzahl. */
+    function renderDepotTable() {
+      const body = byId('depotTableBody');
+      body.textContent = '';
+      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return;
+      const suffix = depotData.currency ? ' ' + depotData.currency : '';
+      // Beträge bei aktivem „Beträge ausblenden“ als verdecktes Feld, Klick zeigt den Wert
+      const amountText = (text) => (dom.hideAmounts.checked ? createMaskedValue(text) : text);
+      sortedDepotHoldings().forEach((h) => {
+        const row = document.createElement('tr');
+        const cells = [
+          [h.name, ''],
+          [h.isin || 'k. A.', ''],
+          [h.quantity === null ? 'k. A.' : formatNumber(h.quantity, Number.isInteger(h.quantity) ? 0 : 4), 'num'],
+          [h.pricePerUnit === null ? 'k. A.' : amountText(formatNumber(h.pricePerUnit, 2) + suffix), 'num'],
+          [h.value === null ? 'k. A.' : amountText(formatNumber(h.value, 2) + suffix), 'num'],
+        ];
+        cells.forEach(([text, cls]) => {
+          const td = document.createElement('td');
+          if (text instanceof Node) td.appendChild(text); else td.textContent = text;
+          if (cls) td.className = cls;
+          row.appendChild(td);
+        });
+        body.appendChild(row);
+      });
+      const values = depotData.holdings.map((h) => h.value).filter((v) => v !== null);
+      const total = values.reduce((sum, v) => sum + v, 0);
+      const missing = depotData.holdings.length - values.length;
+      const sub = byId('depotSub');
+      sub.textContent = depotData.holdings.length + ' Positionen · Summe ';
+      const sumText = formatNumber(total, 2) + suffix;
+      sub.appendChild(dom.hideAmounts.checked ? createMaskedValue(sumText) : document.createTextNode(sumText));
+      if (missing) sub.appendChild(document.createTextNode(' (ohne ' + missing + ' ohne Kurswert)'));
+      updateDepotHeaders();
+    }
+
+    /** Exportiert die Depot-Tabelle als eigenständige HTML-Datei (Sortierung und Beträge-Ausblendung wie in der Ansicht). */
+    function exportDepotAsHtml() {
+      if (!depotData || depotData.key !== buildFilesKey(uploadedFiles)) return;
+      const suffix = depotData.currency ? ' ' + depotData.currency : '';
+      const amount = (value) => (dom.hideAmounts.checked ? MASK_PLACEHOLDER : escapeHtml(value));
+      const rows = sortedDepotHoldings().map((h) => '<tr>'
+        + '<td>' + escapeHtml(h.name) + '</td>'
+        + '<td>' + escapeHtml(h.isin || 'k. A.') + '</td>'
+        + '<td class="num">' + (h.quantity === null ? 'k. A.' : escapeHtml(formatNumber(h.quantity, Number.isInteger(h.quantity) ? 0 : 4))) + '</td>'
+        + '<td class="num">' + (h.pricePerUnit === null ? 'k. A.' : amount(formatNumber(h.pricePerUnit, 2) + suffix)) + '</td>'
+        + '<td class="num">' + (h.value === null ? 'k. A.' : amount(formatNumber(h.value, 2) + suffix)) + '</td>'
+        + '</tr>').join('');
+      const body = '<table><thead><tr><th>Unternehmen</th><th>ISIN</th><th class="num">Stück</th><th class="num">Kurs pro Stück</th><th class="num">Kurswert</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      const meta = byId('depotSub').textContent;
+      downloadHtmlFile('asset-analyzer-depotdaten-' + todayIsoDate() + '.html', buildStandaloneHtml('Asset Analyzer – Depotdaten', meta, body));
+    }
+
+    /** Öffnet die Depot-Tabelle, wenn die Daten vorliegen, sonst liest sie das Dokument. */
+    function onDepotButtonClick() {
+      if (depotData && depotData.key === buildFilesKey(uploadedFiles)) {
+        renderDepotTable();
+        byId('depotDialog').showModal();
+      } else {
+        loadDepotData();
+      }
+    }
+
+    // ======================================================================
+    // Marktdaten
+    // ======================================================================
+
+    /** Baut die Zeilen der Marktstatus-Tabelle: [Indikator, aktueller Wert, Vorwoche/Vergleich, Einordnung]. */
+    function buildMarketRows(data) {
+      const fng = data.fearAndGreed || {};
+      const vix = data.vix || {};
+      const us10y = data.us10y || {};
+      const sp500 = data.sp500 || {};
+      const fngRating = fng.rating ? CNN_RATING_LABELS[fng.rating.toLowerCase()] || fng.rating : null;
+      const fngClass = fng.score == null ? '–' : fng.score <= 25 ? 'Antizyklische Chance prüfen' : fng.score >= 75 ? 'Überhitzt, Vorsicht' : 'Ausgeglichen';
+      const vixClass = vix.price == null ? '–' : vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig, Vorsicht' : 'Normal';
+      const fedError = (data.errors || []).find((e) => e.startsWith('Fed-Leitzins:'));
+    const ecbError = (data.errors || []).find((e) => e.startsWith('EZB-Einlagesatz:'));
+    const spChange = sp500.price != null && sp500.fiveDaysAgo ? ((sp500.price - sp500.fiveDaysAgo) / sp500.fiveDaysAgo) * 100 : null;
+      return [
+        ['Fear & Greed Index', fng.score == null ? '–' : formatNumber(fng.score, 1) + (fngRating ? ' · ' + fngRating : ''), formatNumber(fng.previousWeek, 1), fngClass],
+        ['VIX (Volatilität)', vix.price == null ? '–' : formatNumber(vix.price) + ' · ' + (vix.price >= 30 ? 'Hohe Schwankung' : vix.price <= 13 ? 'Sehr ruhig' : 'Normal'), formatNumber(vix.fiveDaysAgo), vixClass],
+        ['US-Rendite 10 J.', us10y.price == null ? '–' : formatNumber(us10y.price) + ' %', us10y.fiveDaysAgo == null ? '–' : formatNumber(us10y.fiveDaysAgo) + ' %', 'Zinsniveau als Makro-Kontext'],
+        ['Fed-Leitzins (USA)', data.fedFunds ? formatNumber(data.fedFunds.rate, 2) + ' %' : 'nicht abrufbar', '–', data.fedFunds ? 'Stand ' + data.fedFunds.date : (fedError ? fedError.replace('Fed-Leitzins: ', '') : 'Quelle prüfen')],
+        ['EZB-Einlagesatz', data.ecbDeposit ? formatNumber(data.ecbDeposit.rate, 2) + ' %' : 'nicht abrufbar', '–', data.ecbDeposit ? 'Stand ' + data.ecbDeposit.date : (ecbError ? ecbError.replace('EZB-Einlagesatz: ', '') : 'Quelle prüfen')],
+        ['S&P 500', formatNumber(sp500.price, 0), formatNumber(sp500.fiveDaysAgo, 0), spChange == null ? '–' : '5 Tage: ' + (spChange > 0 ? '+' : '') + formatNumber(spChange, 1) + ' %'],
+      ];
+    }
+
+    function fearGreedColor(score) {
+      return valueScaleColor(score / 100);
+    }
+
+    function vixColor(price) {
+      return valueScaleColor(1 - (price - 12) / (35 - 12));
+    }
+
+    /** Liefert die Farbe für eine Zelle der Marktstatus-Tabelle (Fear & Greed und VIX inkl. Vorwoche), sonst null. */
+    function markerColorFor(data, rowIndex, index) {
+      if (index !== 1 && index !== 2) return null;
+      if (rowIndex === 0) {
+        const value = index === 1 ? data.fearAndGreed?.score : data.fearAndGreed?.previousWeek;
+        return typeof value === 'number' ? fearGreedColor(value) : null;
+      }
+      if (rowIndex === 1) {
+        const value = index === 1 ? data.vix?.price : data.vix?.fiveDaysAgo;
+        return typeof value === 'number' ? vixColor(value) : null;
+      }
+      return null;
+    }
+
+    /** Zeichnet Gesamtsignal, Tabelle und Quellenhinweis in den Marktstatus-Bereich. */
+    function renderMarketStatus(data) {
+      const box = byId('marktstatus');
+      box.textContent = '';
+      const signal = MARKET_SIGNAL_LABELS[data.signal] || MARKET_SIGNAL_LABELS.UNKNOWN;
+      const badge = document.createElement('div');
+      badge.className = 'marktstatus-signal ' + signal.cssClass;
+      badge.textContent = 'Gesamtsignal: ' + signal.text + ' · ' + signal.hint;
+
+      const table = document.createElement('table');
+      table.className = 'marktstatus-table';
+      const headerRow = document.createElement('tr');
+      ['Indikator', 'Aktueller Wert', 'Vorwoche', 'Einordnung'].forEach((label, index) => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        if (index === 1 || index === 2) th.className = 'num';
+        headerRow.appendChild(th);
+      });
+      const thead = document.createElement('thead');
+      thead.appendChild(headerRow);
+      const tbody = document.createElement('tbody');
+      buildMarketRows(data).forEach((cells, rowIndex) => {
+        const tr = document.createElement('tr');
+        cells.forEach((text, index) => {
+          const td = document.createElement('td');
+          td.textContent = text;
+          const markerColor = markerColorFor(data, rowIndex, index);
+          if (markerColor) {
+            td.style.color = markerColor;
+            td.style.fontWeight = '700';
+          }
+          if (index === 1 || index === 2) td.className = 'num';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.append(thead, tbody);
+      const scroll = document.createElement('div');
+      scroll.className = 'table-wrap';
+      scroll.appendChild(table);
+
+      box.append(badge, scroll);
+      if (data.errors && data.errors.length) {
+        const notice = document.createElement('p');
+        notice.className = 'marktstatus-hint';
+        notice.textContent = 'Nicht abrufbar: ' + data.errors.join('; ');
+        box.appendChild(notice);
+      }
+      box.classList.remove('hidden');
+    }
+
+    /** Setzt Beschriftung und Farbe des Marktstatus-Buttons je nach Ladezustand. */
+    function refreshMarketStatusButton() {
+      const button = byId('marktstatusButton');
+      button.classList.toggle('ready', Boolean(marketStatusData));
+      button.textContent = 'Marktdaten';
+    }
+
+    /** Öffnet das Marktstatus-Fenster, wenn Daten vorliegen, sonst lädt es die Daten. */
+    function onMarketStatusButtonClick() {
+      if (marketStatusData) byId('marktstatusDialog').showModal();
+      else loadMarketStatus();
+    }
+
+    /** Lädt den Marktstatus über /api/market und zeigt ihn an; Fehler erscheinen als Hinweis, ohne die App zu stören. */
+    async function loadMarketStatus() {
+      const button = byId('marktstatusButton');
+      button.disabled = true;
+      button.textContent = 'Lade Marktdaten …';
+      try {
+        const response = await fetch('/api/market');
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Fehler ' + response.status);
+        renderMarketStatus(data);
+        marketStatusData = data;
+        refreshMarketStatusButton();
+      } catch (err) {
+        showError('Marktstatus konnte nicht geladen werden: ' + err.message);
+        refreshMarketStatusButton();
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    // ======================================================================
+    // Fundamentaldaten
+    // ======================================================================
+
+    function changeColor(percent) {
+      return valueScaleColor((percent + 10) / 20);
+    }
+
+    /** Minimalistisches Balkendiagramm (5 Balken, ohne Beschriftung): GJ -2, GJ -1, letztes GJ, letzte 12 Monate, Folgejahr. */
+    function makeSparkColumn(key, label, source) {
+      const valuesOf = (d) => {
+        const hist = (source === 'revenue' ? d.revenueHistory : d.ebitHistory) || [];
+        const back = (n) => (hist[hist.length - 1 - n] && typeof hist[hist.length - 1 - n].value === 'number' ? hist[hist.length - 1 - n].value : null);
+        const isRevenue = source === 'revenue';
+        return [
+          back(2), back(1), back(0),
+          isRevenue && typeof d.totalRevenue === 'number' ? d.totalRevenue : null,
+          isRevenue && typeof d.revenueEstimateNextYear === 'number' ? d.revenueEstimateNextYear : null,
+        ];
+      };
+      return {
+        key, label, num: false,
+        sort: (d) => { const v = valuesOf(d).filter((x) => x !== null); return v.length ? v[v.length - 1] : null; },
+        text: (d) => (valuesOf(d).some((x) => x !== null) ? '' : null),
+        render: (td, row) => {
+          const values = valuesOf(row);
+          const max = Math.max(...values.map((v) => (v === null ? 0 : Math.abs(v))), 0);
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('viewBox', '0 0 66 56');
+          svg.setAttribute('width', '66');
+          svg.setAttribute('height', '56');
+          svg.setAttribute('role', 'img');
+          svg.setAttribute('aria-label', label);
+          values.forEach((v, i) => {
+            if (v === null || max === 0) return;
+            const h = Math.max(1, (Math.abs(v) / max) * 52);
+            const rect = document.createElementNS(ns, 'rect');
+            rect.setAttribute('x', String(i * 14));
+            rect.setAttribute('y', String(56 - h));
+            rect.setAttribute('width', '10');
+            rect.setAttribute('height', String(h));
+            rect.setAttribute('rx', '2');
+            rect.setAttribute('fill', v < 0 ? '#DC2626' : i === 3 ? '#2563EB' : i === 4 ? '#CBD5E1' : '#94A3B8');
+            svg.appendChild(rect);
+          });
+          td.classList.add('spark-cell');
+          td.appendChild(svg);
+        },
+      };
+    }
+
+    /** Spalte für eine Kursveränderung: Vorzeichen, zwei Nachkommastellen und Farbe nach changeColor. */
+    function makeChangeColumn(key, label) {
+      return {
+        key, label, num: true,
+        sort: (d) => (isNumber(d[key]) ? d[key] : null),
+        text: (d) => (isLoaded(d) && isNumber(d[key]) ? (d[key] > 0 ? '+' : '') + formatNumber(d[key], 2) + ' %' : null),
+        color: (d) => (isLoaded(d) && isNumber(d[key]) ? changeColor(d[key]) : null),
+        background: (d) => (isLoaded(d) && isNumber(d[key]) ? '#FFFFFF' : null),
+      };
+    }
+
+    function makeFieldColumn(key, label, kind) {
+      return {
+        key, label, num: kind !== 'recommendation',
+        sort: (d) => (kind === 'recommendation' ? (RECOMMENDATION_RANK[d[key]] ?? null) : (isNumber(d[key]) ? d[key] : null)),
+        text: (d) => (isLoaded(d) ? VALUE_FORMATTERS[kind](d[key], d) : null),
+      };
+    }
+
+    /** Spalte für einen Wert aus einer Jahresreihe (Umsatz oder EBIT) mit Geschäftsjahr als zweiter Zeile. */
+    function makeHistoryColumn(seriesKey, offsetFromEnd, label) {
+      const entryOf = (d) => getSeriesEntry(d, seriesKey, offsetFromEnd);
+      return {
+        key: seriesKey + offsetFromEnd, label, num: true,
+        sort: (d) => { const entry = entryOf(d); return entry && isNumber(entry.value) ? entry.value : null; },
+        text: (d) => { const entry = entryOf(d); return entry && isNumber(entry.value) ? formatCompact(entry.value, d.currency) : null; },
+        render: (td, d, text) => {
+          td.textContent = text;
+          const entry = entryOf(d);
+          if (entry && entry.year) { const year = document.createElement('div'); year.className = 'fundamentals-sub'; year.textContent = 'GJ ' + entry.year; td.append(year); }
+        },
+      };
+    }
+
+    /** Durchschnittliches Wachstum pro Jahr aus einer Jahresreihe (plus optionaler Schätzung fürs Folgejahr); null bei zu wenig Daten. */
+    function computeAnnualGrowth(series, estimate) {
+      const values = (Array.isArray(series) ? series.map((entry) => entry.value) : []).filter(isNumber);
+      if (isNumber(estimate)) values.push(estimate);
+      if (values.length < 2) return null;
+      const first = values[0], last = values[values.length - 1], periods = values.length - 1;
+      return first > 0 && last > 0 ? Math.pow(last / first, 1 / periods) - 1 : (last - first) / Math.abs(first || 1) / periods;
+    }
+
+    /** Zeichnet einen Pfeil: waagerecht = stetig, je steiler nach oben, desto stärker das Wachstum. */
+    function renderTrendArrow(td, growth, text) {
+      const wrapper = document.createElement('span');
+      wrapper.className = 'trend-arrow ' + (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 'is-steady' : growth > 0 ? 'is-up' : 'is-down');
+      wrapper.title = text;
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNamespace, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.transform = 'rotate(' + (-getArrowAngle(growth)) + 'deg)';
+      const path = document.createElementNS(svgNamespace, 'path');
+      [['d', 'M3 12h16M13 5l7 7-7 7'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 2.4], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']].forEach(([name, value]) => path.setAttribute(name, value));
+      svg.appendChild(path);
+      const label = document.createElement('span');
+      label.textContent = text;
+      wrapper.append(svg, label);
+      td.appendChild(wrapper);
+    }
+
+    /** Spalte mit Trendpfeil; Grundlage ist eine Jahresreihe, optional plus Schätzung fürs Folgejahr. */
+    function makeTrendColumn(key, label, seriesKey, estimateKey) {
+      const growthOf = (d) => (isLoaded(d) ? computeAnnualGrowth(d[seriesKey], estimateKey ? d[estimateKey] : null) : null);
+      return {
+        key, label, num: false,
+        sort: (d) => growthOf(d),
+        text: (d) => { const growth = growthOf(d); return growth === null ? null : describeTrend(growth); },
+        render: (td, d, text) => renderTrendArrow(td, growthOf(d), text),
+      };
+    }
+
+    /** Liefert die sichtbaren Zeilen in der aktuell gewählten Sortierung. */
+    function getSortedFundamentals() {
+      const col = FUNDAMENTALS_COLUMNS.find((c) => c.key === fundamentalsSort.key) || FUNDAMENTALS_COLUMNS[0];
+      return getVisibleFundamentals().sort((a, b) => {
+        const va = col.sort(a), vb = col.sort(b);
+        if (va === null && vb === null) return getSecurityName(a).localeCompare(getSecurityName(b), 'de');
+        if (va === null) return 1;   // leere Werte immer ans Ende
+        if (vb === null) return -1;
+        const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'de');
+        return c !== 0 ? c * fundamentalsSort.dir : getSecurityName(a).localeCompare(getSecurityName(b), 'de');
+      });
+    }
+
+    /** Setzt Beschriftung und Farbe des Fundamentaldaten-Buttons („laden“ bzw. „anzeigen“). */
+    function updateFundamentalsButton() {
+      if (isFundamentalsBusy) return;
+      const ready = Boolean(fundamentals);
+      dom.fundamentalsButton.classList.toggle('ready', ready);
+      dom.fundamentalsButton.textContent = 'Fundamentaldaten';
+    }
+
+    /** Baut die zwei Kopfzeilen: Kategorien (farbig, über mehrere Spalten) und sortierbare Spaltenköpfe. */
+    function renderFundamentalsHeader() {
+      dom.fundamentalsCategoryRow.textContent = '';
+      dom.fundamentalsHeaderRow.textContent = '';
+      const createSortableHeader = (c) => {
+        const th = document.createElement('th');
+        th.className = 'sortable cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '');
+        th.style.background = 'color-mix(in srgb, ' + FUNDAMENTALS_CATEGORY_COLORS[c.categoryIndex][0] + ' 75%, white)';
+        th.tabIndex = 0;
+        const active = c.key === fundamentalsSort.key;
+        th.setAttribute('aria-sort', active ? (fundamentalsSort.dir > 0 ? 'ascending' : 'descending') : 'none');
+        th.textContent = c.label + (active ? (fundamentalsSort.dir > 0 ? ' ▲' : ' ▼') : '');
+        const toggle = () => {
+          // Horizontale Position merken, damit das Sortieren die Tabelle nicht verschiebt
+          const scroller = document.querySelector('#fundamentalsDialog .fundamentals-scroll');
+          const scrollLeft = scroller ? scroller.scrollLeft : 0;
+          if (fundamentalsSort.key === c.key) fundamentalsSort.dir *= -1; else { fundamentalsSort.key = c.key; fundamentalsSort.dir = 1; }
+          renderFundamentals();
+          if (scroller) scroller.scrollLeft = scrollLeft;
+        };
+        // Klick nicht fokussieren: der Browser würde die Kopfzelle sonst in den Blick scrollen
+        th.addEventListener('mousedown', (e) => e.preventDefault());
+        th.addEventListener('click', toggle);
+        th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        return th;
+      };
+      // Erste Spalte: eine Kopfzelle über beide Zeilen, ohne Kategorie, links fixiert
+      const firstColumnHead = createSortableHeader(FUNDAMENTALS_COLUMNS[0]);
+      firstColumnHead.rowSpan = 2;
+      firstColumnHead.classList.add('first-column-head');
+      dom.fundamentalsCategoryRow.appendChild(firstColumnHead);
+      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
+        const span = index === 0 ? category.columns.length - 1 : category.columns.length;
+        if (span < 1) return;
+        const th = document.createElement('th');
+        th.colSpan = span;
+        th.className = 'category-head cat-' + index;
+        th.textContent = category.title;
+        dom.fundamentalsCategoryRow.appendChild(th);
+      });
+      FUNDAMENTALS_COLUMNS.slice(1).forEach((c) => dom.fundamentalsHeaderRow.appendChild(createSortableHeader(c)));
+      renderFundamentalsJumpBar();
+    }
+
+    /** Scrollt den Fundamentalbereich horizontal zum Anfang einer Kategorie; die linke Wertspalte bleibt dabei stehen. */
+    function scrollToFundamentalsCategory(categoryIndex) {
+      const container = document.querySelector('#fundamentalsDialog .fundamentals-scroll');
+      const target = byId('fundamentalsCategoryRow').querySelector('th.cat-' + categoryIndex);
+      const firstColumn = byId('fundamentalsHeaderRow').firstElementChild;
+      if (!container || !target) return;
+      const offset = target.getBoundingClientRect().left - container.getBoundingClientRect().left + container.scrollLeft;
+      container.scrollTo({ left: Math.max(0, offset - (firstColumn ? firstColumn.offsetWidth : 0)), behavior: 'smooth' });
+    }
+
+    /** Baut oberhalb der Tabelle einen Button je Kategorie, die in der Tabelle vorkommt. */
+    function renderFundamentalsJumpBar() {
+      const bar = byId('fundamentalsJumpBar');
+      const categoryRow = byId('fundamentalsCategoryRow');
+      bar.textContent = '';
+      FUNDAMENTALS_CATEGORIES.forEach((category, index) => {
+        if (!categoryRow.querySelector('th.cat-' + index)) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'jump-button';
+        button.textContent = category.title;
+        const [headerColor, bodyColor] = FUNDAMENTALS_CATEGORY_COLORS[index];
+        button.style.background = headerColor;
+        button.style.borderColor = headerColor;
+        button.addEventListener('click', () => {
+          scrollToFundamentalsCategory(index);
+        });
+        bar.appendChild(button);
+      });
+    }
+
+    /** Zeigt einen Balken von low bis high mit Marker für den Kurs (optional mit Strich für einen Zielwert wie das Ø-Kursziel). */
+    function renderPriceRange(cell, { low, high, price, priceLabel, mark, markLabel }) {
+      if (!(isNumber(low) && isNumber(high) && isNumber(price) && high > low)) { cell.textContent = MISSING_TEXT; cell.classList.add('is-missing'); return; }
+      const toPosition = (value) => Math.min(100, Math.max(0, ((value - low) / (high - low)) * 100));
+      const isOutside = price < low || price > high;
+      const track = document.createElement('div');
+      track.className = 'range-track';
+      track.title = priceLabel + ' ' + formatNumber(price) + (isOutside ? (price < low ? ' liegt unter dem Bereich' : ' liegt über dem Bereich') : ' liegt bei ' + Math.round(toPosition(price)) + ' % des Bereichs');
+      if (isNumber(mark)) {
+        const tick = document.createElement('span');
+        tick.className = 'range-mark';
+        tick.style.left = toPosition(mark) + '%';
+        tick.title = markLabel + ' ' + formatNumber(mark);
+        track.appendChild(tick);
+      }
+      const marker = document.createElement('span');
+      marker.className = 'range-marker' + (isOutside ? ' is-outside' : '');
+      marker.style.left = toPosition(price) + '%';
+      track.appendChild(marker);
+      const labels = document.createElement('div');
+      labels.className = 'range-labels';
+      const lowLabel = document.createElement('span'); lowLabel.textContent = formatNumber(low);
+      const highLabel = document.createElement('span'); highLabel.textContent = formatNumber(high);
+      labels.append(lowLabel, highLabel);
+      cell.classList.add('range-cell');
+      cell.append(track, labels);
+    }
+
+    /** Füllt eine Tabellenzelle; fehlende Werte erscheinen dezent als „k. A.“. */
+    function fillFundamentalsCell(td, column, row) {
+      const text = column.text(row);
+      td.classList.add('cat-' + column.categoryIndex);
+      if (column.isCategoryStart) td.classList.add('cat-start');
+      if (column.num) td.classList.add('num');
+      if (text === null) { td.textContent = MISSING_TEXT; td.classList.add('is-missing'); }
+      else if (column.render) column.render(td, row, text);
+      else td.textContent = text;
+      if (text !== null && column.background && column.background(row)) td.style.background = column.background(row);
+      if (text !== null && column.color && column.color(row)) td.style.color = column.color(row);
+      const sortValue = column.sort(row);
+      if (typeof sortValue === 'number') td.dataset.sort = String(sortValue); else if (column.num || column.key === 'recommendationKey') td.dataset.sort = '';
+    }
+
+    /** Zelle mit Name und zweiter Zeile (Symbol · Typ). */
+    function fillSecurityCell(td, row) {
+      const name = document.createElement('div');
+      name.className = 'fundamentals-name';
+      name.textContent = getSecurityName(row);
+      name.title = name.textContent;
+      const sub = document.createElement('div');
+      sub.className = 'fundamentals-sub';
+      sub.textContent = getSecuritySubline(row);
+      if (row.status === 'ok' && row.symbol) {
+        const link = document.createElement('a');
+        link.className = 'fundamentals-link';
+        link.href = 'https://de.finance.yahoo.com/quote/' + encodeURIComponent(row.symbol);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = 'Auf Yahoo Finance öffnen';
+        link.append(name, sub);
+        td.appendChild(link);
+      } else {
+        td.append(name, sub);
+      }
+    }
+
+    /** Zeichnet Kopfzeilen, Zusammenfassung und alle Zeilen der Fundamentaldaten neu (alles in einer Tabellenzeile pro Wert). */
+    function renderFundamentals() {
+      const f = fundamentals;
+      updateFundamentalsButton();
+      updateAnalyzeControls();
+      dom.fundamentalsTableBody.textContent = '';
+      if (!f) return;
+      renderFundamentalsHeader();
+      const vis = getVisibleFundamentals();
+      const removed = (f.removed || 0) + (f.data.length - vis.length);
+      const date = new Date(f.fetchedAt);
+      getSortedFundamentals().forEach((d) => {
+        const tr = document.createElement('tr');
+        FUNDAMENTALS_COLUMNS.forEach((c, i) => {
+          const td = document.createElement('td');
+          if (i === 0) { fillSecurityCell(td, d); td.classList.add('cat-' + c.categoryIndex, 'cat-start'); } else fillFundamentalsCell(td, c, d);
+          tr.appendChild(td);
+        });
+        dom.fundamentalsTableBody.appendChild(tr);
+      });
+      makeIsinsCopyable(dom.fundamentalsTableBody);
+    }
+
+    /** Baut die Fundamentaldaten-Tabelle als HTML-Text für den Export (inklusive Kategorie-Kopfzeile). */
+    function buildFundamentalsTableHtml(rows) {
+      const firstColumn = FUNDAMENTALS_COLUMNS[0];
+      const firstHead = '<th rowspan="2" class="cat-' + firstColumn.categoryIndex + '">' + escapeHtml(firstColumn.label) + '</th>';
+      const categoryHead = FUNDAMENTALS_CATEGORIES.map((category, index) => {
+        const span = index === 0 ? category.columns.length - 1 : category.columns.length;
+        return span < 1 ? '' : '<th colspan="' + span + '" class="category-head cat-' + index + '">' + escapeHtml(category.title) + '</th>';
+      }).join('');
+      const head = FUNDAMENTALS_COLUMNS.slice(1).map((c) => '<th class="cat-' + c.categoryIndex + (c.num ? ' num' : '') + (c.isCategoryStart ? ' cat-start' : '') + '">' + escapeHtml(c.label) + '</th>').join('');
+      const body = rows.map((d) => '<tr>' + FUNDAMENTALS_COLUMNS.map((c, i) => {
+        const text = c.text(d);
+        const sortValue = c.sort(d);
+        const classes = ['cat-' + c.categoryIndex].concat(c.isCategoryStart ? ['cat-start'] : [], c.num ? ['num'] : [], text === null ? ['is-missing'] : []).join(' ');
+        const inner = i === 0 ? '<strong>' + escapeHtml(getSecurityName(d)) + '</strong><br><small>' + escapeHtml(getSecuritySubline(d)) + '</small>' : escapeHtml(text ?? MISSING_TEXT);
+        return '<td class="' + classes + '"' + (typeof sortValue === 'number' ? ' data-sort="' + sortValue + '"' : '') + ((c.background && c.background(d)) || (c.color && c.color(d)) ? ' style="' + (c.background && c.background(d) ? 'background:' + c.background(d) + ';' : '') + (c.color && c.color(d) ? 'color:' + c.color(d) : '') + '"' : '') + '>' + inner + '</td>';
+      }).join('') + '</tr>').join('');
+      return '<div class="table-scroll"><table class="fundamentals-export"><thead><tr>' + firstHead + categoryHead + '</tr><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    }
+
+    /** Exportiert die komplette Fundamentaldaten-Tabelle (aktuelle Sortierung) als eigenständige HTML-Datei. */
+    function exportFundamentalsAsHtml() {
+      if (!fundamentals) return;
+      const date = new Date(fundamentals.fetchedAt);
+      const meta = 'Quelle: Yahoo Finance · Stand: ' + (Number.isNaN(date.getTime()) ? 'unbekannt' : date.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }));
+      downloadHtmlFile('asset-analyzer-fundamentaldaten-' + todayIsoDate() + '.html', buildStandaloneHtml('Asset Analyzer – Fundamentaldaten', meta, buildFundamentalsTableHtml(getSortedFundamentals())));
+    }
+
+    async function postToFundamentalsApi(body) {
+      let res;
+      try {
+        res = await fetch('/api/fundamentals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      } catch {
+        throw new Error('Netzwerkfehler beim Abruf der Fundamentaldaten.');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 404 && !data.error) throw new Error('Fehler 404: Der Endpoint /api/fundamentals wurde nicht gefunden. Liegt die Datei als api/fundamentals.js im Projekt-Root und wurde neu deployt?');
+      if (!res.ok) throw new Error(data.error || 'Fehler ' + res.status + ' beim Laden der Fundamentaldaten.');
+      return data;
+    }
+
+    async function fetchFundamentalsForFile(statusFn, run) {
+      if (!uploadedFiles.length) throw new Error('Bitte lade zuerst ein Dokument hoch.');
+      const stop = () => Object.assign(new Error('abgebrochen'), { silent: true });
+      const aborted = () => run !== fundamentalsRunId;
+      // Nur Dateien, die noch nicht ausgewertet wurden
+      const processedKeys = new Set(fundamentals ? fundamentals.fileKeys : []);
+      const pendingFiles = uploadedFiles.filter((f) => !processedKeys.has(buildFileKey(f)));
+      if (pendingFiles.length === 0) { renderFundamentals(); return; }
+      const isinsByFile = { ...(fundamentals ? fundamentals.isinsByFile : {}) };
+      const checkedIsins = new Set(fundamentals ? fundamentals.checkedIsins : []);
+      const isinSet = new Set();
+      let firstError = null;
+      statusFn('Lese ISINs aus PDF …');
+      for (let i = 0; i < pendingFiles.length; i++) {
+        const file = pendingFiles[i];
+        const label = '';
+        try {
+          const found = await extractIsinsFromPdf(file, (text) => statusFn(text + label));
+          isinsByFile[buildFileKey(file)] = found;
+          found.forEach((isin) => isinSet.add(isin));
+        } catch (err) {
+          isinsByFile[buildFileKey(file)] = [];
+          if (!firstError) firstError = err;
+        }
+        if (aborted()) throw stop();
+      }
+      const pendingKeys = pendingFiles.map(buildFileKey);
+      if (isinSet.size === 0 && !fundamentals) throw firstError || new Error('Im Dokument wurden keine ISINs gefunden.');
+      // Nur ISINs, die noch nicht abgefragt wurden
+      const newIsins = [...isinSet].filter((isin) => !checkedIsins.has(isin));
+      if (newIsins.length === 0) {
+        fundamentals = { ...fundamentals, fileKeys: [...processedKeys, ...pendingKeys], isinsByFile, checkedIsins: [...checkedIsins] };
+        renderFundamentals();
+        return;
+      }
+      const isins = newIsins;
+      if (aborted()) throw stop();
+      // Schritt 1: ISINs in Yahoo-Symbole auflösen (liefert auch ETF oder Aktie)
+      statusFn('Ordne ' + isins.length + ' ISINs zu …');
+      const resolved = [];
+      for (const part of splitIntoChunks(isins, RESOLVE_CHUNK_SIZE)) {
+        resolved.push(...(await postToFundamentalsApi({ mode: 'resolve', isins: part })).data);
+        if (aborted()) throw stop();
+      }
+
+      // Nur Aktien, ETFs und Fonds; alle anderen Typen (Anleihen, Krypto, …) werden übersprungen
+      const SUPPORTED = ['EQUITY', 'ETF', 'MUTUALFUND'];
+      const found = resolved.filter((r) => r.status === 'ok');
+      const supported = found.filter((r) => SUPPORTED.includes(r.quoteType));
+      const skippedSet = new Set(found.filter((r) => !SUPPORTED.includes(r.quoteType)).map((r) => r.isin));
+      const results = new Map(resolved.filter((r) => r.status !== 'ok').map((r) => [r.isin, r]));
+      let fetchedAt = new Date().toISOString();
+      let rateLimited = false;
+      let lastError = '';
+
+      // Schritt 2: getrennte Anfragen für ETFs, Fonds und Aktien
+      const groups = [['ETF', supported.filter((r) => r.quoteType === 'ETF')], ['Fonds', supported.filter((r) => r.quoteType === 'MUTUALFUND')], ['Aktien', supported.filter((r) => r.quoteType === 'EQUITY')]];
+      for (const [label, list] of groups) {
+        const parts = splitIntoChunks(list, DETAILS_CHUNK_SIZE);
+        for (let i = 0; i < parts.length; i++) {
+          if (rateLimited) { parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: 'Yahoo-Rate-Limit' })); continue; }
+          statusFn('Lade ' + label + '-Daten für ' + list.length + ' Werte …');
+          try {
+            const data = await postToFundamentalsApi({ mode: 'details', items: parts[i].map(({ isin, symbol, name, quoteType }) => ({ isin, symbol, name, quoteType })) });
+            fetchedAt = data.fetchedAt || fetchedAt;
+            data.data.forEach((d) => results.set(d.isin, d));
+          } catch (err) {
+            lastError = err.message;
+            const limited = /Rate-Limit/i.test(err.message);
+            if (limited) rateLimited = true;
+            parts[i].forEach((r) => results.set(r.isin, { isin: r.isin, status: 'error', error: limited ? 'Yahoo-Rate-Limit' : 'Abruf fehlgeschlagen' }));
+          }
+          if (aborted()) throw stop();
+        }
+      }
+
+      const all = isins.filter((i) => !skippedSet.has(i)).map((i) => results.get(i) || { isin: i, status: 'error', error: 'keine Antwort' });
+      // Werte, zu denen nichts gefunden wurde, werden gelöscht
+      const data = all.filter((d) => d.status !== 'not_found' && !hasNoKeyMetrics(d));
+      const removed = all.length - data.length;
+      const previous = fundamentals || { data: [], skipped: 0, removed: 0 };
+      const merged = [...previous.data, ...data];
+      if (!merged.some(isLoaded)) {
+        throw new Error(lastError || (skippedSet.size && !supported.length ? 'Im Dokument wurden keine Aktien, ETFs oder Fonds erkannt.' : 'Zu keinem Wert wurden Fundamentaldaten gefunden.'));
+      }
+      fundamentals = {
+        fetchedAt,
+        fileKeys: [...processedKeys, ...pendingKeys],
+        isinsByFile,
+        checkedIsins: [...checkedIsins, ...newIsins],
+        data: merged,
+        skipped: previous.skipped + skippedSet.size,
+        removed: previous.removed + removed,
+      };
+            renderFundamentals();
+      const limited = data.filter((d) => d.status === 'error' && /Rate/i.test(d.error || '')).length;
+      if (limited) showError(limited + ' Werte konnten wegen des Yahoo-Rate-Limits nicht geladen werden. Bitte versuche es später erneut.');
+    }
+
+    function setFundamentalsButtonBusy(on, text) {
+      isFundamentalsBusy = on;
+      isBusy = on;
+      if (on) dom.fundamentalsButton.innerHTML = '<span class="spinner"></span><span>' + text + '</span>';
+      else updateFundamentalsButton();
+      updateAnalyzeControls();
+    }
+
+    /** Entfernt eine Datei aus den Fundamentaldaten, ohne neu abzurufen: Werte, die nur aus dieser Datei stammen, fallen weg. */
+    function pruneFundamentalsForRemovedFile(key) {
+      const fileKeys = fundamentals.fileKeys.filter((k) => k !== key);
+      if (fileKeys.length === 0) { fundamentals = null; return; }
+      const isinsByFile = { ...fundamentals.isinsByFile };
+      delete isinsByFile[key];
+      const stillUsed = new Set(Object.values(isinsByFile).flat());
+      fundamentals = { ...fundamentals, fileKeys, isinsByFile, data: fundamentals.data.filter((d) => stillUsed.has(d.isin)) };
+    }
+
+    async function startFundamentalsLoad() {
+      if (!uploadedFiles.length) { showError('Bitte lade zuerst das PDF hoch.'); return; }
+      clearError();
+      const run = ++fundamentalsRunId;
+      setFundamentalsButtonBusy(true, 'Lese ISINs aus PDF …');
+      try { await fetchFundamentalsForFile((t) => { if (run === fundamentalsRunId) setFundamentalsButtonBusy(true, t); }, run); }
+      catch (err) { if (!err.silent) showError(err.message || 'Fundamentaldaten konnten nicht geladen werden.'); }
+      finally { if (run === fundamentalsRunId) setFundamentalsButtonBusy(false); }
+    }
+
+    const categoryStyles = document.createElement('style');
+    categoryStyles.textContent = buildCategoryCss('.fundamentals-table thead th', '.fundamentals-table tbody tr td');
+    document.head.appendChild(categoryStyles);
+    try { localStorage.removeItem(LEGACY_FUNDAMENTALS_STORAGE_KEY); } catch { /* Speicher nicht verfügbar */ }
+    const dom = {
+      dropzone: byId('dropzone'), fileInput: byId('fileInput'), fileList: byId('fileList'), addFileButton: byId('addFileButton'),
+      
+      analyzeButton: byId('analyzeButton'), errorMessage: byId('errorMessage'),
+      emptyState: byId('emptyState'), loadingState: byId('loadingState'), loadingStatusText: byId('loadingStatusText'),
+      analysisOutput: byId('analysisOutput'), resultActionButtons: byId('resultActionButtons'),
+      copyMarkdownButton: byId('copyMarkdownButton'), exportAnalysisButton: byId('exportAnalysisButton'), fullscreenButton: byId('fullscreenButton'),
+      fundamentalsExportButton: byId('fundamentalsExportButton'), fundamentalsFullscreenButton: byId('fundamentalsFullscreenButton'), fundamentalsHeaderRow: byId('fundamentalsHeaderRow'), fundamentalsCategoryRow: byId('fundamentalsCategoryRow'), missingFundamentalsDialog: byId('missingFundamentalsDialog'), confirmWithoutFundamentalsButton: byId('confirmWithoutFundamentalsButton'), cancelAnalysisButton: byId('cancelAnalysisButton'),
+      drawer: byId('drawer'), backdrop: byId('backdrop'), systemPromptField: byId('systemPromptField'), systemPromptLength: byId('systemPromptLength'),
+      badge: byId('activeModuleBadge'),
+      fundamentalsButton: byId('fundamentalsButton'), fundamentalsDialog: byId('fundamentalsDialog'), fundamentalsJumpBar: byId('fundamentalsJumpBar'), fundamentalsCloseButton: byId('fundamentalsCloseButton'),
+      fundamentalsTableBody: byId('fundamentalsTableBody'), hideAmounts: byId('hideAmountsToggle'), extra: byId('additionalInstructions'), model: byId('modelSelect')
+    };
+    const moduleCheckboxes = Array.from(document.querySelectorAll('input[data-module]'));
+
+    /* ---------- System-Prompt ---------- */
+    moduleCheckboxes.forEach((c) => c.addEventListener('change', rebuildSystemPrompt));
+    dom.model.addEventListener('change', updateAnalyzeControls);
+    dom.extra.addEventListener('input', rebuildSystemPrompt);
+    dom.hideAmounts.addEventListener('change', () => { rebuildSystemPrompt(); if (analysisMarkdown) renderAnalysis(analysisMarkdown); });
+
+    /* ---------- Datenschutz: Zahlen verschleiern ---------- */
+    dom.analysisOutput.addEventListener('click', (e) => { const s = e.target.closest('.masked'); if (s) toggleMaskedValue(s); });
+    dom.analysisOutput.addEventListener('keydown', (e) => {
+      const s = e.target.closest && e.target.closest('.masked');
+      if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleMaskedValue(s); }
+    });
+    dom.systemPromptField.addEventListener('input', () => { updateSystemPromptLength(); updateAnalyzeControls(); });
+    byId('resetPromptButton').addEventListener('click', rebuildSystemPrompt);
+
+    /* ---------- Drawer ---------- */
+    byId('openPromptButton').addEventListener('click', openPromptDrawer);
+    byId('closePromptButton').addEventListener('click', closePromptDrawer);
+    dom.backdrop.addEventListener('click', closePromptDrawer);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePromptDrawer(); });
+
+    /* ---------- Upload ---------- */
+    /** Prüft eine hochgeladene Datei, übernimmt sie und startet bei PDFs automatisch den Fundamentaldaten-Abruf. */
+    dom.dropzone.addEventListener('click', () => dom.fileInput.click());
+    dom.dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dom.fileInput.click(); } });
+    dom.fileInput.addEventListener('change', () => { acceptFiles(dom.fileInput.files); dom.fileInput.value = ''; });
+    dom.addFileButton.addEventListener('click', () => dom.fileInput.click());
+        ['dragenter', 'dragover'].forEach((ev) => dom.dropzone.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzone.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach((ev) => dom.dropzone.addEventListener(ev, (e) => { e.preventDefault(); dom.dropzone.classList.remove('drag'); }));
+    dom.dropzone.addEventListener('drop', (e) => acceptFiles(e.dataTransfer.files));
+
+    /* ---------- Analyse ---------- */
+
+    /* ---------- Fundamentaldaten ---------- */
+    const MISSING_TEXT = 'k. A.';
+    const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+    /** Formatiert eine Zahl im deutschen Format; „–“ bei fehlenden Werten. */
+    /* ---------- Marktstatus: Fear & Greed, VIX, US-Rendite, S&P 500 ---------- */
+    const MARKET_SIGNAL_LABELS = {
+      EXTREME_FEAR: { text: 'Extreme Angst', hint: 'Antizyklische Einstiege prüfen', cssClass: 'is-fear' },
+      EXTREME_GREED: { text: 'Extreme Gier', hint: 'Markt überhitzt, Vorsicht bei Neueinstiegen', cssClass: 'is-greed' },
+      NEUTRAL: { text: 'Neutral', hint: 'Fokus auf Fundamentaldaten und Einzeltitel', cssClass: 'is-neutral' },
+      UNKNOWN: { text: 'Unbekannt', hint: 'Keine Marktdaten verfügbar', cssClass: 'is-unknown' },
+    };
+    const CNN_RATING_LABELS = { 'extreme fear': 'Extreme Angst', fear: 'Angst', neutral: 'Neutral', greed: 'Gier', 'extreme greed': 'Extreme Gier' };
+
+
+/** Stufenlose Farbe für den Fear & Greed Score: 0 = Rot (Hue 0), 50 = Gelb, 100 = Grün (Hue 120). */
+/** Stufenlose Farbe für den VIX: ab 12 grün, ab 35 tiefrot (hohe Schwankung = schlecht). */
+
+    /** Speicher für die zuletzt geladenen Marktdaten (nur im Arbeitsspeicher, wie die Fundamentaldaten). */
+    let marketStatusData = null;
+    /** Depotdaten aus dem Dokument (Tabelle), nur im Arbeitsspeicher; key = Dateien, für die sie gelten. */
+    let depotData = null;
+    let isDepotBusy = false;
+    /** Verlauf der Rückfragen zur aktuellen Analyse (nur im Arbeitsspeicher). */
+    let chatHistory = [];
+    let isChatBusy = false;
+
+    const formatDecimal = (v, digits = 2) => (isNumber(v) ? formatNumber(v, digits) : null);
+    /** Dezimalbruch (0,245) als Prozent (24,5 %). */
+    const formatPercentFraction = (v, digits = 1) => (isNumber(v) ? formatNumber(v * 100, digits) + ' %' : null);
+    /** Wert, der bereits in Prozent vorliegt (z. B. Dividendenrendite 1,25). */
+    const formatPercentPoints = (v, digits = 1) => (isNumber(v) ? formatNumber(v, digits) + ' %' : null);
+    const formatDate = (epochSeconds) => (isNumber(epochSeconds) ? new Date(epochSeconds * 1000).toLocaleDateString('de-DE') : null);
+    const joinPair = (first, second) => (first === null && second === null ? null : (first ?? MISSING_TEXT) + ' / ' + (second ?? MISSING_TEXT));
+
+    const SECURITY_TYPE_LABELS = { EQUITY: 'Aktie', ETF: 'ETF', MUTUALFUND: 'Fonds' };
+    const RECOMMENDATION_LABELS = { strong_buy: 'Strong Buy', buy: 'Buy', hold: 'Hold', underperform: 'Sell', sell: 'Sell' };
+    const RECOMMENDATION_RANK = { strong_buy: 1, buy: 2, hold: 3, underperform: 4, sell: 5 };
+    const isLoaded = (d) => d.status === 'ok';
+    const getSecurityName = (d) => (isLoaded(d) ? (d.name || d.symbol || d.isin) : d.isin);
+    const getSecuritySubline = (d) => (isLoaded(d) ? [d.symbol, SECURITY_TYPE_LABELS[d.quoteType] || d.quoteType].filter(Boolean).join(' · ') : (d.status === 'not_found' ? 'nicht gefunden' : 'Fehler: ' + (d.error || 'unbekannt')));
+    const KEY_METRIC_FIELDS = ['currentPrice', 'trailingPE', 'forwardPE', 'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow', 'targetMeanPrice', 'recommendationKey',
+      'sector', 'pegRatio', 'priceToBook', 'revenueGrowth', 'operatingMargins', 'profitMargins', 'returnOnEquity', 'debtToEquity', 'payoutRatio'];
+    const hasNoKeyMetrics = (d) => isLoaded(d) && KEY_METRIC_FIELDS.every((k) => d[k] === null || d[k] === undefined);
+    /** Liefert die anzeigbaren Zeilen (ohne Werte ohne Treffer). */
+    const getVisibleFundamentals = () => fundamentals.data.filter((d) => d.status !== 'not_found' && !hasNoKeyMetrics(d));
+
+    // Darstellung je Art von Kennzahl: liefert den Anzeigetext oder null (fehlender Wert)
+    const VALUE_FORMATTERS = {
+      money: (v, d) => (isNumber(v) ? formatNumber(v) + (d.currency ? ' ' + d.currency : '') : null),
+      bigMoney: (v, d) => formatCompact(v, d.currency),
+      compact: (v) => formatCompact(v, null),
+      ratio: (v) => formatDecimal(v, 2),
+      percent: (v) => formatPercentFraction(v, 1),
+      percentPoints: (v) => formatPercentPoints(v, 1),
+      integer: (v) => (isNumber(v) ? formatNumber(v, 0) : null),
+      date: (v) => formatDate(v),
+      recommendation: (v) => (v ? (RECOMMENDATION_LABELS[v] || String(v).replace(/_/g, ' ')) : null),
+    };
+    /** Baut eine Tabellenspalte für ein Feld; sort = Sortierwert, text = Anzeigetext (null = fehlt). */
+/** Schriftfarbe für eine Kursveränderung in Prozent: stufenlos von dunkelrot (-10 % und darunter) über Dunkelgelb (0 %) bis dunkelgrün (+10 % und darüber). */
+    // ---- Spalten der Fundamentaldaten: eine Tabelle, nach Kategorien gegliedert (jede Kategorie hat eine eigene Farbe) ----
+    /** Eintrag einer Jahresreihe (0 = letztes Geschäftsjahr, 1 = Vorjahr, …); null, wenn nicht vorhanden. */
+    const getSeriesEntry = (d, seriesKey, offsetFromEnd) => (isLoaded(d) && Array.isArray(d[seriesKey]) ? d[seriesKey][d[seriesKey].length - 1 - offsetFromEnd] || null : null);
+    const STEADY_GROWTH_LIMIT = 0.015; // unter 1,5 % pro Jahr gilt der Verlauf als stetig
+    const DEGREES_PER_PERCENT = 3;     // je 1 % Wachstum pro Jahr neigt sich der Pfeil um 3°
+    const MAX_ARROW_ANGLE = 75;        // steilster Pfeil
+    const getArrowAngle = (growth) => (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 0 : Math.max(-MAX_ARROW_ANGLE, Math.min(MAX_ARROW_ANGLE, growth * 100 * DEGREES_PER_PERCENT)));
+    const describeTrend = (growth) => (Math.abs(growth) < STEADY_GROWTH_LIMIT ? 'stetig' : growth > 0 ? 'steigt' : 'sinkt') + ' (' + (growth > 0 ? '+' : '') + formatPercentFraction(growth, 1) + ' p. a.)';
+
+    const FUNDAMENTALS_CATEGORIES = [
+      { title: 'Stammdaten', columns: [
+        { key: 'name', label: 'Unternehmen', sort: (d) => String(getSecurityName(d)).toLowerCase(), text: getSecurityName },
+        { key: 'isin', label: 'ISIN', sort: (d) => d.isin, text: (d) => d.isin },
+        { key: 'sector', label: 'Sektor / Branche', sort: (d) => (isLoaded(d) && d.sector ? String(d.sector).toLowerCase() : null), text: (d) => (isLoaded(d) ? ([d.sector, d.industry].filter(Boolean).join(' · ') || null) : null) },
+      ] },
+      { title: 'Kurs & Handel', columns: [
+        makeFieldColumn('currentPrice', 'Kurs', 'money'), makeFieldColumn('marketCap', 'Marktkapitalisierung', 'bigMoney'),
+        makeFieldColumn('previousClose', 'Vortagesschluss', 'money'), makeFieldColumn('open', 'Eröffnung', 'money'),
+        makeFieldColumn('dayLow', 'Tagestief', 'money'), makeFieldColumn('dayHigh', 'Tageshoch', 'money'),
+        makeFieldColumn('fiftyTwoWeekLow', 'Tief 52 Wochen', 'money'), makeFieldColumn('fiftyTwoWeekHigh', 'Hoch 52 Wochen', 'money'),
+        { key: 'range', label: '52-Wochen-Spanne', num: true, sort: (d) => (isNumber(d.fiftyTwoWeekHigh) ? d.fiftyTwoWeekHigh : null),
+          text: (d) => (isLoaded(d) && isNumber(d.fiftyTwoWeekLow) && isNumber(d.fiftyTwoWeekHigh) ? formatNumber(d.fiftyTwoWeekLow) + ' – ' + formatNumber(d.fiftyTwoWeekHigh) : null),
+          render: (td, d) => renderPriceRange(td, { low: d.fiftyTwoWeekLow, high: d.fiftyTwoWeekHigh, price: d.currentPrice, priceLabel: 'Kurs' }) },
+        makeFieldColumn('fiftyDayAverage', '50-Tage-Schnitt', 'money'), makeFieldColumn('twoHundredDayAverage', '200-Tage-Schnitt', 'money'),
+        makeFieldColumn('regularMarketVolume', 'Handelsvolumen', 'compact'), makeFieldColumn('averageVolume', 'Ø Handelsvolumen', 'compact'),
+        makeFieldColumn('beta', 'Beta', 'ratio'),
+      ] },
+      { title: 'Bewertung', columns: [
+        { key: 'pe', label: 'KGV hist. / erw.', num: true, sort: (d) => (isNumber(d.trailingPE) ? d.trailingPE : null), text: (d) => (isLoaded(d) ? joinPair(formatDecimal(d.trailingPE, 1), formatDecimal(d.forwardPE, 1)) : null) },
+        makeFieldColumn('pegRatio', 'PEG-Ratio', 'ratio'), makeFieldColumn('priceToBook', 'KBV', 'ratio'),
+        makeFieldColumn('enterpriseValue', 'Unternehmenswert (EV)', 'bigMoney'), makeFieldColumn('priceToSalesTrailing12Months', 'KUV (12 Monate)', 'ratio'),
+        makeFieldColumn('enterpriseToRevenue', 'EV / Umsatz', 'ratio'), makeFieldColumn('enterpriseToEbitda', 'EV / EBITDA', 'ratio'),
+      ] },
+      { title: 'Wachstum & Profitabilität', columns: [
+        makeFieldColumn('revenueGrowth', 'Umsatzwachstum (YoY)', 'percent'), makeFieldColumn('earningsGrowth', 'Gewinnwachstum', 'percent'),
+        makeFieldColumn('grossMargins', 'Bruttomarge', 'percent'), makeFieldColumn('operatingMargins', 'Operative Marge', 'percent'),
+        makeFieldColumn('profitMargins', 'Nettogewinnmarge', 'percent'), makeFieldColumn('returnOnEquity', 'Eigenkapitalrendite (ROE)', 'percent'),
+        makeFieldColumn('returnOnAssets', 'Gesamtkapitalrendite (ROA)', 'percent'),
+      ] },
+      { title: 'Bilanz, Cashflow & Gewinn', columns: [
+        makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'), makeFieldColumn('revenuePerShare', 'Umsatz je Aktie', 'money'),
+        makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'), makeFieldColumn('netIncomeToCommon', 'Nettogewinn', 'bigMoney'),
+        makeFieldColumn('trailingEps', 'EPS (hist.)', 'money'), makeFieldColumn('forwardEps', 'EPS (erw.)', 'money'),
+        makeFieldColumn('totalCash', 'Liquide Mittel', 'bigMoney'), makeFieldColumn('totalDebt', 'Gesamtschulden', 'bigMoney'),
+        makeFieldColumn('debtToEquity', 'Verschuldung (D/E)', 'percentPoints'), makeFieldColumn('currentRatio', 'Current Ratio', 'ratio'),
+        makeFieldColumn('quickRatio', 'Quick Ratio', 'ratio'), makeFieldColumn('freeCashflow', 'Free Cashflow', 'bigMoney'),
+        makeFieldColumn('operatingCashflow', 'Operativer Cashflow', 'bigMoney'),
+      ] },
+      { title: 'Umsatz & EBIT Historie', columns: [
+        makeHistoryColumn('revenueHistory', 2, 'Umsatz (GJ −2)'), makeHistoryColumn('revenueHistory', 1, 'Umsatz (GJ −1)'), makeHistoryColumn('revenueHistory', 0, 'Umsatz (letztes GJ)'),
+        makeFieldColumn('totalRevenue', 'Umsatz (12 Monate)', 'bigMoney'),
+        makeFieldColumn('revenueEstimateNextYear', 'Umsatz Schätzung Folgejahr (Ø)', 'bigMoney'),
+        makeSparkColumn('revenueSpark', 'Umsatz-Verlauf', 'revenue'),
+        makeTrendColumn('revenueTrend', 'Umsatz-Trend', 'revenueHistory', 'revenueEstimateNextYear'),
+        makeHistoryColumn('ebitHistory', 2, 'EBIT (GJ −2)'), makeHistoryColumn('ebitHistory', 1, 'EBIT (GJ −1)'), makeHistoryColumn('ebitHistory', 0, 'EBIT (letztes GJ)'),
+        makeFieldColumn('ebitda', 'EBITDA', 'bigMoney'),
+        makeSparkColumn('ebitSpark', 'EBIT-Verlauf', 'ebit'),
+        makeTrendColumn('ebitTrend', 'EBIT-Trend', 'ebitHistory', null),
+      ] },
+      { title: 'Dividende & Aktionäre', columns: [
+        { key: 'yield', label: 'Div.-Rendite / Payout', num: true, sort: (d) => (isNumber(d.dividendYield) ? d.dividendYield : null), text: (d) => (isLoaded(d) ? joinPair(formatPercentPoints(d.dividendYield, 2), formatPercentFraction(d.payoutRatio, 1)) : null) },
+        makeFieldColumn('dividendRate', 'Dividende je Aktie (Jahr)', 'money'), makeFieldColumn('trailingAnnualDividendRate', 'Dividende (12 Monate)', 'money'),
+        makeFieldColumn('exDividendDate', 'Ex-Dividenden-Tag', 'date'), makeFieldColumn('sharesOutstanding', 'Aktien im Umlauf', 'compact'),
+        makeFieldColumn('floatShares', 'Streubesitz (Aktien)', 'compact'), makeFieldColumn('heldPercentInsiders', 'Anteil Insider', 'percent'),
+        makeFieldColumn('heldPercentInstitutions', 'Anteil Institutionen', 'percent'), makeFieldColumn('shortRatio', 'Short Ratio', 'ratio'),
+        makeFieldColumn('shortPercentOfFloat', 'Short-Anteil am Streubesitz', 'percent'),
+      ] },
+      { title: 'Analysten & Termine', columns: [
+        makeFieldColumn('targetLowPrice', 'Kursziel niedrig', 'money'), makeFieldColumn('targetMeanPrice', 'Kursziel Ø', 'money'), makeFieldColumn('targetHighPrice', 'Kursziel hoch', 'money'),
+        { key: 'targetRange', label: 'Kurs im Kursziel-Korridor', num: true,
+          sort: (d) => (isNumber(d.targetMeanPrice) && isNumber(d.currentPrice) && d.currentPrice > 0 ? d.targetMeanPrice / d.currentPrice - 1 : null),
+          text: (d) => (isLoaded(d) && isNumber(d.targetLowPrice) && isNumber(d.targetHighPrice) ? 'Kursziel ' + formatNumber(d.targetLowPrice) + ' – ' + formatNumber(d.targetHighPrice) : null),
+          render: (td, d) => renderPriceRange(td, { low: d.targetLowPrice, high: d.targetHighPrice, price: d.currentPrice, priceLabel: 'Kurs', mark: d.targetMeanPrice, markLabel: 'Ø Kursziel' }) },
+        makeFieldColumn('recommendationKey', 'Konsens', 'recommendation'), makeFieldColumn('numberOfAnalystOpinions', 'Anzahl Analysten', 'integer'), makeFieldColumn('earningsDate', 'Nächste Zahlen', 'date'),
+      ] },
+      { title: 'Chartverlauf', columns: [
+        makeChangeColumn('priceChange1d', 'Tag'), makeChangeColumn('priceChange1w', 'Woche'), makeChangeColumn('priceChange1m', 'Monat'),
+        makeChangeColumn('priceChange3m', '3 Monate'), makeChangeColumn('priceChange1y', 'Jahr'), makeChangeColumn('priceChange3y', '3 Jahre'),
+      ] },
+    ];
+    // Flache Spaltenliste; jede Spalte kennt ihre Kategorie (für Farbe und Trennlinie)
+    const FUNDAMENTALS_COLUMNS = FUNDAMENTALS_CATEGORIES.flatMap((category, categoryIndex) => category.columns.map((column, index) => ({ ...column, categoryIndex, isCategoryStart: index === 0 })));
+    const fundamentalsSort = { key: 'name', dir: 1 }; // Standard: nach Unternehmen
+    let isFundamentalsBusy = false;
+    let fundamentalsRunId = 0;
+
+    dom.fundamentalsExportButton.addEventListener('click', exportFundamentalsAsHtml);
+    dom.confirmWithoutFundamentalsButton.addEventListener('click', () => dom.missingFundamentalsDialog.close('ok'));
+    dom.cancelAnalysisButton.addEventListener('click', () => dom.missingFundamentalsDialog.close('cancel'));
+
+    /** Sendet eine Anfrage an /api/fundamentals und wirft verständliche Fehler. */
+
+    const splitIntoChunks = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
+
+    /** Ablauf: ISINs lesen → zu Symbolen zuordnen → Kennzahlen getrennt für ETFs, Fonds und Aktien laden → speichern. */
+
+    let depotTimer = null;
+    /** Aktuelle Sortierung der Depot-Tabelle (Spalte und Richtung). */
+    let depotSort = { key: null, dir: 1 };
+    /** Startet den Fundamentaldaten-Abruf samt Button-Zuständen; ältere, überholte Läufe werden ignoriert. */
+
+    dom.fundamentalsButton.addEventListener('click', () => {
+      if (isFundamentalsBusy) return;
+      if (fundamentals) { dom.fundamentalsDialog.showModal(); dom.fundamentalsDialog.querySelector('.fundamentals-dialog-inner').focus(); }
+      else startFundamentalsLoad();
+    });
+    dom.fundamentalsCloseButton.addEventListener('click', () => dom.fundamentalsDialog.close());
+    dom.fundamentalsDialog.addEventListener('click', (e) => { if (e.target === dom.fundamentalsDialog) dom.fundamentalsDialog.close(); });
+
 
     dom.analyzeButton.addEventListener('click', async () => {
       if (!uploadedFiles.length) return;
@@ -2975,8 +3096,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.22.0',
-  built: '2026-12-23T15:08:00+01:00'
+  number: '1.22.2',
+  built: '2026-12-23T15:53:00+01:00'
 };
 </script>
 <script>
