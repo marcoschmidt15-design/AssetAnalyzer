@@ -109,6 +109,12 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog:fullscreen, .fundamentals-dialog.is-fullscreen { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
 .fundamentals-dialog.is-fullscreen { position: fixed; inset: 0; }
 .fundamentals-dialog:fullscreen .fundamentals-dialog-inner, .fundamentals-dialog.is-fullscreen .fundamentals-dialog-inner { max-height: 100vh; height: 100%; }
+/* Prognose-Diagramm */
+.projection-chart { margin: 14px 0; }
+.projection-chart svg { width: 100%; height: auto; display: block; }
+.projection-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin-top: 8px; }
+.projection-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.projection-note { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
 /* Weitere Module (ausklappbar) */
 .more-modules-toggle { display: block; width: 100%; text-align: left; padding: 8px 4px; margin: 8px 0 0; font-size: 13px; font-weight: 500; color: #64748B; background: none; border: 0; cursor: pointer; }
 .more-modules-toggle:hover { color: #475569; }
@@ -535,6 +541,7 @@ body.scroll-locked { overflow: hidden; }
       <label class="module"><input type="checkbox" data-module="modul_2"><div><b>Dividendenanalyse</b><span>Rendite, Payout, Jahresertrag</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_5"><div><b>Szenario- &amp; Risikoanalyse</b><span>KI-Crash, Zinsen, Öl, Krieg</span></div></label>
       <label class="module"><input type="checkbox" data-module="modul_6"><div><b>Detailanalyse</b><span>Unternehmen aus den Zusatzanweisungen</span></div></label>
+      <label class="module"><input type="checkbox" data-module="modul_7"><div><b>Prognose</b><span>30 Jahre, drei Szenarien, Diagramm</span></div></label>
       </div>
     </section>
 
@@ -715,7 +722,7 @@ body.scroll-locked { overflow: hidden; }
 
   const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
   const ALLOWED_MIME_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
-  const MODULE_ORDER = ['modul_1', 'modul_2', 'modul_3', 'modul_4', 'modul_5', 'modul_6'];
+  const MODULE_ORDER = ['modul_1', 'modul_2', 'modul_3', 'modul_4', 'modul_5', 'modul_6', 'modul_7'];
   const byId = (id) => document.getElementById(id);
   // Erkennt Beträge (€/EUR/$, Mio/Mrd) und Stückzahlen (Stück, Anteile, Aktien)
   const ABSOLUTE_AMOUNT_PATTERN = /(?:(?:€|EUR|USD|\$)\s?\d(?:[\d.,\u00A0]*\d)?(?:\s?(?:k|Tsd|Mio|Mrd)\.?)?|[+\-−]?\d(?:[\d.,\u00A0]*\d)?(?:\s?[–-]\s?\d(?:[\d.,\u00A0]*\d)?)?(?:\s?(?:k|Tsd|Mio|Mrd)\.?)?\s?(?:€|EUR|Euro|USD|\$)|\d(?:[\d.,\u00A0]*\d)?\s?(?:Stück|Stk\.?|Anteile|Anteil|Aktien))(?![\wÄÖÜäöüß])/gi;
@@ -2456,10 +2463,89 @@ body.scroll-locked { overflow: hidden; }
       addDistributionCharts(root);
     }
     /** Zeigt die Analyse als sicheres HTML, verdeckt Beträge (falls aktiv) und macht Tabellen sortierbar. */
+    /** Rechnet je Szenario den Verlauf über die Jahre (Zinseszins je Anlageklasse) und zeichnet ein Liniendiagramm. */
+    function buildProjectionChart(spec) {
+      const years = Math.min(30, Math.max(1, Math.round(Number(spec.years) || 30)));
+      const buckets = (Array.isArray(spec.buckets) ? spec.buckets : []).filter((b) => b && Number.isFinite(Number(b.start)));
+      const savings = Number.isFinite(Number(spec.annualSavings)) ? Number(spec.annualSavings) : 0;
+      const scenarios = [['optimistic', 'Optimistisch', '#16A34A'], ['realistic', 'Realistisch', '#2563EB'], ['pessimistic', 'Pessimistisch', '#DC2626']];
+      const rateOf = (b, key) => (Number.isFinite(Number(b.rate && b.rate[key])) ? Number(b.rate[key]) / 100 : 0);
+      const series = scenarios.map(([key]) => {
+        const values = [];
+        for (let t = 0; t <= years; t++) {
+          let total = 0;
+          buckets.forEach((b) => { total += Number(b.start) * Math.pow(1 + rateOf(b, key), t); });
+          const r = buckets.length ? rateOf(buckets[0], key) : 0;
+          // Sparrate: jeweils am Jahresende eingezahlt und mit der Rendite des ersten Eintrags verzinst
+          total += r === 0 ? savings * t : savings * (Math.pow(1 + r, t) - 1) / r;
+          values.push(total);
+        }
+        return values;
+      });
+      const maxValue = Math.max(1, ...series.flat());
+      const niceMax = Math.pow(10, Math.ceil(Math.log10(maxValue)));
+      const W = 600, H = 300, L = 64, R = 16, T = 16, B = 34;
+      const x = (t) => L + (t / years) * (W - L - R);
+      const y = (v) => T + (1 - v / niceMax) * (H - T - B);
+      const ns = 'http://www.w3.org/2000/svg';
+      const el = (name, attrs) => { const n = document.createElementNS(ns, name); Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v))); return n; };
+      const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Prognose des Depots über ' + years + ' Jahre' });
+      [0, 0.25, 0.5, 0.75, 1].forEach((f) => {
+        const v = niceMax * f;
+        svg.appendChild(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: '#E2E8F0' }));
+        const label = el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#64748B' });
+        label.textContent = formatNumber(v, 0);
+        svg.appendChild(label);
+      });
+      [0, 10, 20, 30].filter((t) => t <= years).forEach((t) => {
+        const label = el('text', { x: x(t), y: H - 10, 'text-anchor': 'middle', 'font-size': 11, fill: '#64748B' });
+        label.textContent = t === 0 ? 'Heute' : t + ' J.';
+        svg.appendChild(label);
+      });
+      scenarios.forEach(([key, , color], i) => {
+        const points = series[i].map((v, t) => x(t) + ',' + y(v)).join(' ');
+        svg.appendChild(el('polyline', { points, fill: 'none', stroke: color, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+      });
+      const wrap = document.createElement('div');
+      wrap.className = 'projection-chart';
+      wrap.appendChild(svg);
+      const legend = document.createElement('div');
+      legend.className = 'projection-legend';
+      scenarios.forEach(([, label, color], i) => {
+        const item = document.createElement('span');
+        const dot = document.createElement('i');
+        dot.style.background = color;
+        item.append(dot, document.createTextNode(label + ' nach ' + years + ' J.: ' + formatNumber(series[i][years], 0) + (spec.currency ? ' ' + spec.currency : '')));
+        legend.appendChild(item);
+      });
+      wrap.appendChild(legend);
+      const note = document.createElement('p');
+      note.className = 'projection-note';
+      note.textContent = 'Berechnet aus den Startwerten und Renditeannahmen der Analyse. Keine Garantie.';
+      wrap.appendChild(note);
+      return wrap;
+    }
+    /** Ersetzt die Prognose-Codeblöcke der Analyse durch Diagramme. */
+    function renderProjectionCharts() {
+      dom.analysisOutput.querySelectorAll('pre > code.language-prognose').forEach((code) => {
+        let spec = null;
+        try { spec = JSON.parse(code.textContent); } catch (err) { return; }
+        const pre = code.parentElement;
+        if (dom.hideAmounts.checked) {
+          const note = document.createElement('p');
+          note.className = 'projection-note';
+          note.textContent = 'Prognose-Diagramm ausgeblendet (Beträge ausblenden ist aktiv).';
+          pre.replaceWith(note);
+        } else {
+          pre.replaceWith(buildProjectionChart(spec));
+        }
+      });
+    }
     function renderAnalysis(md) {
       dom.emptyState.classList.add('hidden');
       const raw = marked.parse(md, { gfm: true, breaks: false });
       dom.analysisOutput.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
+      renderProjectionCharts();
       enhanceResultTables(dom.analysisOutput);
       styleModuleHeadings(dom.analysisOutput);
       wrapTakeawaySections(dom.analysisOutput);
@@ -2654,7 +2740,7 @@ Schreibe alle Antworten in einfachem, eindeutigem technischem Deutsch:
 Diese Regeln ändern weder die Tabellenstruktur noch die Genauigkeit der Module.`,
 
   // Gemeinsame Gliederung für JEDES Modul: Überschrift, Fazit und Handlungsempfehlung
-  moduleTitles: { modul_1: 'Einzelwertanalyse & Charttechnik', modul_2: 'Dividendenanalyse', modul_3: 'Asset Allocation', modul_4: 'Top 3 nächste Steps', modul_5: 'Szenario- & Risikoanalyse', modul_6: 'Detailanalyse' },
+  moduleTitles: { modul_1: 'Einzelwertanalyse & Charttechnik', modul_2: 'Dividendenanalyse', modul_3: 'Asset Allocation', modul_4: 'Top 3 nächste Steps', modul_5: 'Szenario- & Risikoanalyse', modul_6: 'Detailanalyse', modul_7: 'Prognose' },
   moduleClosing: `GLIEDERUNG DIESES MODULS: Beginne die Ausgabe des Moduls mit der Überschrift der Ebene 1: "# Modul: {NAME}". Nutze Überschriften der Ebene 2 ("##") für alle Abschnitte des Moduls, auch für Abschnitte wie "Top 3 Käufe", "Top 3 Verkäufe" oder "Sofortmaßnahmen". Nutze die Ebene 3 ("###") nur für Unterpunkte innerhalb eines Abschnitts. Beende das Modul IMMER mit genau diesen zwei Abschnitten der Ebene 2:
 ## Fazit
 Fasse die Kernaussage des Moduls in 2 bis 4 kurzen Sätzen zusammen.
@@ -2720,6 +2806,14 @@ Gliedere die Analyse pro Unternehmen mit Überschriften der Ebene 2 in genau die
 8. Risiken: Konkrete Risiken (operativ, finanziell, regulatorisch, geopolitisch) mit Einschätzung der Schwere.
 9. Einordnung im Depot: Depotanteil, Beitrag zu Klumpenrisiken und Rendite- oder Risikoprofil.
 Wichtig: Trenne Fakten (mit Quelle oder Datenstand) klar von eigenen Einschätzungen. Keine Kursziele erfinden.`,
+    modul_7: `[MODUL: PROGNOSE]
+Erstelle eine Prognose des Depots über 30 Jahre in drei Szenarien: optimistisch, realistisch und pessimistisch. Die Berechnung selbst übernimmt die Anwendung, du lieferst die Ausgangswerte und Renditeannahmen.
+1. Startwerte: Ermittle den Wert des Depots aus den Depotdaten (Summe der Kurswerte). Ermittle aus den Zusatzanweisungen weitere Anlagen wie Festgeld, Tagesgeld oder Sparpläne mit Betrag und Zinssatz. Fehlt ein Betrag oder Zinssatz, setze 0 und sage das.
+2. Renditeannahmen: Lege für jede Anlageklasse je Szenario eine jährliche Rendite in Prozent fest. Für Aktien und ETFs langfristig realistisch (realistisch = wahrscheinlichster Verlauf), für Festgeld und Tagesgeld das aktuelle Zinsniveau mit Annahmen für die Zukunft. Begründe die Annahmen knapp.
+3. Gib genau einen Codeblock mit der Sprache prognose aus, der nur dieses JSON enthält:
+{"currency":"EUR","years":30,"buckets":[{"name":"Depot","start":ZAHL,"rate":{"optimistic":ZAHL,"realistic":ZAHL,"pessimistic":ZAHL}}],"annualSavings":ZAHL}
+Je Anlageklasse ein Eintrag in buckets. annualSavings ist die jährliche Sparrate in Euro (0, wenn keine genannt ist).
+4. Erkläre danach knapp die Rechnung: Startwerte und ihre Quelle, Renditeannahmen je Szenario, Zinseszins über 30 Jahre, die Endwerte in allen drei Szenarien und die wichtigsten Unsicherheiten. Erfinde keine Zahlen, die nicht aus den Daten oder deinen Annahmen stammen. Keine Garantie: Die Prognose ist keine Anlageberatung.`,
   },
 
   // Wird nur angehängt, wenn "Absolute Zahlen verschleiern" aktiv ist
@@ -2735,8 +2829,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.20.6',
-  built: '2026-12-22T09:57:00+01:00'
+  number: '1.21.0',
+  built: '2026-12-23T02:44:00+01:00'
 };
 </script>
 <script>
