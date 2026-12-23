@@ -165,6 +165,20 @@ const PRICE_CHANGE_PERIODS = [
 ];
 
 /** Prozentuale Kursveränderung je Zeitraum (Tag, Woche, Monat, 3 Monate, Jahr, 3 Jahre) aus der Tageskursreihe. */
+/** Abstand des aktuellen Kurses zum All-Time High in Prozent (negativ = darunter), Basis: höchste Monatskurse der gesamten Historie. */
+async function fetchBelowAllTimeHigh(symbol) {
+  const data = await fetchYahooJson(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1mo&range=max`);
+  const result = data?.chart?.result?.[0];
+  const quote = result?.indicators?.quote?.[0] || {};
+  const highs = (quote.high || []).filter((v) => typeof v === 'number' && v > 0);
+  if (highs.length === 0) return null;
+  const allTimeHigh = Math.max(...highs);
+  const closes = (quote.close || []).filter((v) => typeof v === 'number' && v > 0);
+  const current = typeof result?.meta?.regularMarketPrice === 'number' ? result.meta.regularMarketPrice : closes[closes.length - 1];
+  if (!Number.isFinite(current)) return null;
+  return roundTo((current / allTimeHigh - 1) * 100);
+}
+
 async function fetchPriceChanges(symbol) {
   const data = await fetchYahooJson(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=3y`);
   const result = data?.chart?.result?.[0];
@@ -350,6 +364,12 @@ async function fetchMetricsForSymbol(item) {
   // Kursveränderung je Zeitraum; Fehler lassen die Spalten einfach leer
   try {
     Object.assign(details, await fetchPriceChanges(item.symbol));
+  } catch (err) {
+    if (err.status === 429) throw err;
+  }
+  // Abstand zum All-Time High; Fehler lassen die Spalte einfach leer
+  try {
+    details.belowAllTimeHigh = await fetchBelowAllTimeHigh(item.symbol);
   } catch (err) {
     if (err.status === 429) throw err;
   }
