@@ -21,6 +21,7 @@ const FUNDAMENTALS_FIELDS = [
   'dividendYield', 'trailingAnnualDividendRate', 'marketCap', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow',
   'targetMeanPrice', 'recommendationKey',
   'priceChange1d', 'priceChange1w', 'priceChange1m', 'priceChange3m', 'priceChange1y', 'priceChange3y',
+  'belowAllTimeHigh',
   'sector', 'industry', 'pegRatio', 'priceToBook', 'revenueGrowth', 'operatingMargins', 'profitMargins', 'returnOnEquity',
   'debtToEquity', 'payoutRatio', 'beta', 'earningsGrowth', 'freeCashflow', 'enterpriseToEbitda', 'targetLowPrice',
   'targetHighPrice', 'numberOfAnalystOpinions',
