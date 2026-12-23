@@ -113,9 +113,14 @@ button { font-family: inherit; cursor: pointer; }
 .projection-chart { margin: 14px 0; }
 .projection-chart svg { width: 100%; height: auto; display: block; }
 .projection-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin-top: 8px; }
-.projection-range { display: flex; gap: 6px; margin-bottom: 8px; }
-.projection-range button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: #FFFFFF; color: #475569; font-size: 12px; font-weight: 600; cursor: pointer; }
-.projection-range button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: #BFDBFE; }
+.projection-slider { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; color: #475569; }
+.projection-slider input { flex: 1; accent-color: var(--accent); }
+.projection-slider-value { min-width: 70px; text-align: right; font-weight: 600; color: var(--accent); }
+.projection-table-wrap { overflow-x: auto; margin-top: 12px; }
+.projection-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.projection-table th, .projection-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.projection-table th:first-child, .projection-table td:first-child { text-align: left; }
+.projection-table thead th { font-weight: 600; color: #334155; }
 .projection-readout { font-size: 13px; color: #334155; min-height: 1.4em; margin-top: 6px; }
 .projection-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .projection-note { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
@@ -2514,15 +2519,25 @@ body.scroll-locked { overflow: hidden; }
       const wrap = document.createElement('div');
       wrap.className = 'projection-chart';
       const range = document.createElement('div');
-      range.className = 'projection-range';
-      const rangeButtons = [3, 5, 10, 30].filter((h) => h <= maxYears).map((h) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = h + ' J.';
-        button.addEventListener('click', () => { horizon = h; cursorYear = null; draw(); });
-        range.appendChild(button);
-        return [h, button];
+      range.className = 'projection-slider';
+      const sliderLabel = document.createElement('span');
+      sliderLabel.textContent = 'Zeitraum';
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '1';
+      slider.max = String(maxYears);
+      slider.step = '1';
+      slider.value = String(maxYears);
+      slider.setAttribute('aria-label', 'Zeitraum in Jahren');
+      const sliderValue = document.createElement('span');
+      sliderValue.className = 'projection-slider-value';
+      sliderValue.textContent = maxYears + ' Jahre';
+      slider.addEventListener('input', () => {
+        horizon = Number(slider.value);
+        cursorYear = null;
+        draw();
       });
+      range.append(sliderLabel, slider, sliderValue);
       const svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Prognose des Depots' });
       svg.style.touchAction = 'pan-y';
       const readout = document.createElement('div');
@@ -2532,7 +2547,36 @@ body.scroll-locked { overflow: hidden; }
       const note = document.createElement('p');
       note.className = 'projection-note';
       note.textContent = 'Berechnet aus den Startwerten und Renditeannahmen der Analyse. Keine Garantie.';
-      wrap.append(range, svg, readout, legend, note);
+      // Tabelle mit den Endwerten ausgewählter Zeiträume
+      const tableWrap = document.createElement('div');
+      tableWrap.className = 'projection-table-wrap';
+      const table = document.createElement('table');
+      table.className = 'projection-table';
+      const headRow = document.createElement('tr');
+      ['Jahre', ...scenarios.map(([, label]) => label)].forEach((text) => {
+        const th = document.createElement('th');
+        th.textContent = text;
+        headRow.appendChild(th);
+      });
+      const thead = document.createElement('thead');
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      [1, 3, 5, 10, 15, 20, 25, 30].filter((y) => y <= maxYears).forEach((y) => {
+        const row = document.createElement('tr');
+        const yearCell = document.createElement('td');
+        yearCell.textContent = String(y);
+        row.appendChild(yearCell);
+        scenarios.forEach((_, i) => {
+          const td = document.createElement('td');
+          td.textContent = formatNumber(series[i][y], 0) + currency;
+          row.appendChild(td);
+        });
+        tbody.appendChild(row);
+      });
+      table.appendChild(tbody);
+      tableWrap.appendChild(table);
+      wrap.append(range, svg, readout, legend, note, tableWrap);
 
       const xOf = (t) => L + (t / horizon) * (W - L - R);
       const yOf = (v, top) => T + (1 - v / top) * (H - T - B);
@@ -2541,7 +2585,8 @@ body.scroll-locked { overflow: hidden; }
         readout.textContent = 'Jahr ' + t + ': ' + scenarios.map(([, label], i) => label + ' ' + formatNumber(series[i][t], 0)).join(' · ') + currency;
       }
       function draw() {
-        rangeButtons.forEach(([h, button]) => button.setAttribute('aria-pressed', String(h === horizon)));
+        slider.value = String(horizon);
+        sliderValue.textContent = horizon + (horizon === 1 ? ' Jahr' : ' Jahre');
         svg.replaceChildren();
         const top = niceAxisMax(Math.max(1, ...series.map((sr) => Math.max(...sr.slice(0, horizon + 1)))));
         [0, 0.25, 0.5, 0.75, 1].forEach((f) => {
@@ -2898,8 +2943,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.21.2',
-  built: '2026-12-23T02:55:00+01:00'
+  number: '1.21.3',
+  built: '2026-12-23T03:28:00+01:00'
 };
 </script>
 <script>
