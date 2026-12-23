@@ -109,6 +109,13 @@ button { font-family: inherit; cursor: pointer; }
 .fundamentals-dialog:fullscreen, .fundamentals-dialog.is-fullscreen { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; border: 0; border-radius: 0; }
 .fundamentals-dialog.is-fullscreen { position: fixed; inset: 0; }
 .fundamentals-dialog:fullscreen .fundamentals-dialog-inner, .fundamentals-dialog.is-fullscreen .fundamentals-dialog-inner { max-height: 100vh; height: 100%; }
+/* Bewertungen der Detailanalyse */
+.rating-badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.rating-sehr-gut { background: #038901; color: #FFFFFF; }
+.rating-gut { background: #73D645; color: #0F172A; }
+.rating-neutral { background: #E2E8F0; color: #334155; }
+.rating-schlecht { background: #FF5401; color: #FFFFFF; }
+.rating-sehr-schlecht { background: #D20000; color: #FFFFFF; }
 /* Prognose-Diagramm */
 .projection-chart { margin: 14px 0; }
 .projection-chart svg { width: 100%; height: auto; display: block; }
@@ -2639,6 +2646,30 @@ body.scroll-locked { overflow: hidden; }
       draw();
       return wrap;
     }
+    /** Wandelt die Bewertungen [[sehr gut]] bis [[sehr schlecht]] der Analyse in farbige Abzeichen um. */
+    function renderRatingBadges() {
+      const walker = document.createTreeWalker(dom.analysisOutput, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) {
+        if (walker.currentNode.nodeValue.includes('[[')) nodes.push(walker.currentNode);
+      }
+      nodes.forEach((node) => {
+        const parts = node.nodeValue.split(/\[\[(sehr gut|gut|neutral|schlecht|sehr schlecht)\]\]/);
+        if (parts.length === 1) return;
+        const fragment = document.createDocumentFragment();
+        parts.forEach((part, i) => {
+          if (i % 2 === 0) {
+            if (part) fragment.appendChild(document.createTextNode(part));
+          } else {
+            const badge = document.createElement('span');
+            badge.className = 'rating-badge rating-' + part.replace(' ', '-');
+            badge.textContent = part;
+            fragment.appendChild(badge);
+          }
+        });
+        node.replaceWith(fragment);
+      });
+    }
     /** Ersetzt die Prognose-Codeblöcke der Analyse durch Diagramme. */
     function renderProjectionCharts() {
       dom.analysisOutput.querySelectorAll('pre > code.language-prognose').forEach((code) => {
@@ -2660,6 +2691,7 @@ body.scroll-locked { overflow: hidden; }
       const raw = marked.parse(md, { gfm: true, breaks: false });
       dom.analysisOutput.innerHTML = window.DOMPurify ? DOMPurify.sanitize(raw) : raw;
       renderProjectionCharts();
+      renderRatingBadges();
       enhanceResultTables(dom.analysisOutput);
       styleModuleHeadings(dom.analysisOutput);
       wrapTakeawaySections(dom.analysisOutput);
@@ -2914,7 +2946,7 @@ Gliedere die Analyse pro Unternehmen mit Überschriften der Ebene 2 in genau die
 2. Aktuelle News: Die wichtigsten aktuellen Meldungen der letzten Monate mit Datum und Quelle. Gibt es keine verlässlichen aktuellen Quellen, schreibe das ausdrücklich.
 3. Bedeutung im Markt: Marktposition, Wettbewerber, Alleinstellungsmerkmale.
 4. Lieferketten und Abhängigkeiten: Wichtige Zulieferer, Kunden, Rohstoffe, geografische Abhängigkeiten und Klumpenrisiken.
-5. Fundamentaldaten im Detail: Gehe jede gelieferte Kennzahl einzeln durch, zum Beispiel Umsatz und EBIT der letzten Jahre, Umsatzwachstum, Gewinnwachstum, Margen, KGV (aktuell und erwartet), PEG, KBV, Eigenkapitalrendite, Verschuldung, Free Cashflow, Dividendenrendite und Payout sowie Analystenschätzungen und Kursziel-Spanne. Nenne jeweils den Wert aus den gelieferten Daten und ordne ihn ein: Was bedeutet dieser Wert für das Unternehmen, ist er im Vergleich zu Branche, Wettbewerbern oder der eigenen Entwicklung gut, neutral oder schlecht, und warum. Schreibe zu jeder Kennzahl ein Urteil (gut, neutral oder schlecht) mit einer kurzen Begründung in ein bis zwei Sätzen. Nenne Zahlen nur aus den gelieferten Daten. Schließe den Abschnitt mit einem Gesamturteil zu den Fundamentaldaten ab, das klar sagt, ob das Unternehmen fundamental insgesamt gut, durchschnittlich oder schwach aufgestellt ist, und welche zwei oder drei Kennzahlen dieses Urteil am stärksten prägen.
+5. Fundamentaldaten im Detail: Gehe jede gelieferte Kennzahl einzeln durch, zum Beispiel Umsatz und EBIT der letzten Jahre, Umsatzwachstum, Gewinnwachstum, Margen, KGV (aktuell und erwartet), PEG, KBV, Eigenkapitalrendite, Verschuldung, Free Cashflow, Dividendenrendite und Payout sowie Analystenschätzungen und Kursziel-Spanne. Nenne jeweils den Wert aus den gelieferten Daten und ordne ihn ein: Was bedeutet dieser Wert für das Unternehmen, ist er im Vergleich zu Branche, Wettbewerbern oder der eigenen Entwicklung gut, neutral oder schlecht, und warum. Schreibe zu jeder Kennzahl ein Urteil mit genau einer dieser Bewertungen in doppelten eckigen Klammern: [[sehr gut]], [[gut]], [[neutral]], [[schlecht]] oder [[sehr schlecht]]. Begründe jedes Urteil kurz in ein bis zwei Sätzen. Nenne Zahlen nur aus den gelieferten Daten. Schließe den Abschnitt mit einem Gesamturteil zu den Fundamentaldaten ab, das klar sagt, ob das Unternehmen fundamental insgesamt gut, durchschnittlich oder schwach aufgestellt ist, und dieses Gesamturteil ebenfalls als eine der Bewertungen in doppelten eckigen Klammern nennt, und welche zwei oder drei Kennzahlen dieses Urteil am stärksten prägen.
 6. Zukunftsaussichten: Welche Faktoren das Wachstum stützen oder bremsen können, mit Zeitbezug.
 7. Chancen: Konkrete Chancen für die Kursentwicklung und das Geschäft.
 8. Risiken: Konkrete Risiken (operativ, finanziell, regulatorisch, geopolitisch) mit Einschätzung der Schwere.
@@ -2943,8 +2975,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.21.3',
-  built: '2026-12-23T03:28:00+01:00'
+  number: '1.22.0',
+  built: '2026-12-23T15:08:00+01:00'
 };
 </script>
 <script>
