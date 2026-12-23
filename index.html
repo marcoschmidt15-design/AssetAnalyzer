@@ -2738,6 +2738,8 @@ body.scroll-locked { overflow: hidden; }
           text: (d) => (isLoaded(d) && isNumber(d.fiftyTwoWeekLow) && isNumber(d.fiftyTwoWeekHigh) ? formatNumber(d.fiftyTwoWeekLow) + ' – ' + formatNumber(d.fiftyTwoWeekHigh) : null),
           render: (td, d) => renderPriceRange(td, { low: d.fiftyTwoWeekLow, high: d.fiftyTwoWeekHigh, price: d.currentPrice, priceLabel: 'Kurs' }) },
         makeFieldColumn('fiftyDayAverage', '50-Tage-Schnitt', 'money'), makeFieldColumn('twoHundredDayAverage', '200-Tage-Schnitt', 'money'),
+        { key: 'belowAllTimeHigh', label: 'Prozent unter All-Time High', num: true, sort: (d) => (isNumber(d.belowAllTimeHigh) ? d.belowAllTimeHigh : null),
+          text: (d) => (isLoaded(d) && isNumber(d.belowAllTimeHigh) ? formatNumber(d.belowAllTimeHigh, 1) + ' %' : null) },
         makeFieldColumn('regularMarketVolume', 'Handelsvolumen', 'compact'), makeFieldColumn('averageVolume', 'Ø Handelsvolumen', 'compact'),
         makeFieldColumn('beta', 'Beta', 'ratio'),
       ] },
@@ -3096,8 +3098,8 @@ Dieser Modus hat Vorrang vor allen anderen Anweisungen:
 <script>
 // ====== VERSION (bei JEDER Änderung an dieser Datei hochzählen und Zeitstempel aktualisieren) ======
 const APP_VERSION = {
-  number: '1.22.2',
-  built: '2026-12-23T15:53:00+01:00'
+  number: '1.23.0',
+  built: '2026-12-23T16:00:00+01:00'
 };
 </script>
 <script>
