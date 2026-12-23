@@ -165,9 +165,9 @@ const PRICE_CHANGE_PERIODS = [
 ];
 
 /** Prozentuale Kursveränderung je Zeitraum (Tag, Woche, Monat, 3 Monate, Jahr, 3 Jahre) aus der Tageskursreihe. */
-/** Abstand des aktuellen Kurses zum All-Time High in Prozent (negativ = darunter), Basis: höchste Monatskurse der gesamten Historie. */
+/** Abstand des aktuellen Kurses zum höchsten Monatskurs der letzten 5 Jahre in Prozent (negativ = darunter). */
 async function fetchBelowAllTimeHigh(symbol) {
-  const data = await fetchYahooJson(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1mo&range=max`);
+  const data = await fetchYahooJson(`https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1mo&range=5y`);
   const result = data?.chart?.result?.[0];
   const quote = result?.indicators?.quote?.[0] || {};
   const highs = (quote.high || []).filter((v) => typeof v === 'number' && v > 0);
